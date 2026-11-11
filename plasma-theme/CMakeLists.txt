@@ -1,8 +1,2 @@
-project(hello-plasma)
-
-set(THEMES
-    "hellodark"
-    "hellolight")
-
-install(DIRECTORY ${THEMES}
-        DESTINATION "${CMAKE_INSTALL_PREFIX}/share/plasma/desktoptheme")
+install(DIRECTORY hellodark hellolight
+        DESTINATION ${KDE_INSTALL_DATADIR}/plasma/desktoptheme)

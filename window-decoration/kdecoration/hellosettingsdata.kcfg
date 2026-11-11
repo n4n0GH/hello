@@ -109,9 +109,9 @@
         <default>true</default>
     </entry>
 
-    <!-- size grip -->
-    <entry name="DrawSizeGrip" type = "Bool">
-      <default>false</default>
+    <!-- follow the corner radius of the KDE-Rounded-Corners (ShapeCorners) KWin effect -->
+    <entry name="MatchCornersEffect" type = "Bool">
+      <default>true</default>
     </entry>
 
     <!-- animations -->

@@ -49,7 +49,7 @@ namespace Hello
         m_ui.exceptionListView->setRootIsDecorated( false );
         m_ui.exceptionListView->setSortingEnabled( false );
         m_ui.exceptionListView->setModel( &model() );
-        m_ui.exceptionListView->sortByColumn( ExceptionModel::ColumnType );
+        m_ui.exceptionListView->sortByColumn( ExceptionModel::ColumnType, Qt::AscendingOrder );
         m_ui.exceptionListView->setSizePolicy( QSizePolicy( QSizePolicy::MinimumExpanding, QSizePolicy::Ignored ) );
 
         m_ui.moveUpButton->setIcon( QIcon::fromTheme( QStringLiteral( "arrow-up" ) ) );
@@ -323,7 +323,7 @@ namespace Hello
     bool ExceptionListWidget::checkException( InternalSettingsPtr exception )
     {
 
-        while( exception->exceptionPattern().isEmpty() || !QRegExp( exception->exceptionPattern() ).isValid() )
+        while( exception->exceptionPattern().isEmpty() || !QRegularExpression( exception->exceptionPattern() ).isValid() )
         {
 
             QMessageBox::warning( this, i18n( "Warning - Hello Settings" ), i18n("Regular Expression syntax is incorrect") );

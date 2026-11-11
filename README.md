@@ -10,73 +10,70 @@ I will still work on getting some bugs fixed whenever I feel like it (probably n
 
 Sorry!
 
-## Content
+## Plasma 6
 
-| Package | WIP Status |
+The `plasma6` branch brings hello. back to life on current systems (developed against Plasma 6.8, Qt 6.12, Wayland). What changed compared to the Plasma 5 version:
+
+| Package | Status on Plasma 6 |
 | --- | --- |
-| [**Color Scheme**](https://github.com/n4n0GH/hello/tree/master/color-scheme)<br/>A beautifully crafted set of color schemes, supporting light and dark modes alike. | 90% done |
-| [**Application Style**](https://github.com/n4n0GH/hello/tree/master/kstyle)<br/>Taking the best parts of KDE's own Breeze set and improving upon it subtly. | 0% done |
-| [**Window Decoration**](https://github.com/n4n0GH/hello/tree/master/window-decoration)<br/>Allowing for granular customization, yet looking absolutely astonishing in every setting. | 90% done |
-| [**Plasma Theme**](https://github.com/n4n0GH/hello/tree/master/plasma-theme)<br/>Completing your desktop experience with a well balanced and elegant Plasma theme, complementing your light or dark color scheme. | 90% done |
-| [**Effects**](https://github.com/n4n0GH/hello/tree/master/kwin-effects)<br/>Rounding off the overall beautiful experience with the hello shader set. | 30% done |
+| [**Color Scheme**](color-scheme)<br/>A beautifully crafted set of color schemes, supporting light and dark modes alike. | Works. Gained the `Header` color groups newer Plasma versions expect. |
+| [**Window Decoration**](window-decoration)<br/>Allowing for granular customization, yet looking absolutely astonishing in every setting. | Ported from KDecoration2/Qt5 to KDecoration3/Qt6. The settings page is its own plugin now, picking a window for a window-specific override works on Wayland, and the X11-only resize handle is gone. |
+| [**Plasma Theme**](plasma-theme)<br/>Completing your desktop experience with a well balanced and elegant Plasma theme, complementing your light or dark color scheme. | Works. Metadata converted to the `metadata.json` + `plasmarc` format. |
+| **Effects** | The `helloshaders` effect is gone. KWin can round the corners of the window contents itself these days and the decoration simply asks it to, so bottom corners are round out of the box. For outlines and everything else there is [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners), see below. |
+| [**Application Style**](kstyle) | Still 0% done, still Qt5 code, not built. |
+
+### Rounded corners
+
+hello. is meant to be used together with [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners). With "Match radius of the Rounded Corners effect" ticked in the decoration settings (the default), the decoration reads the corner radius from that effect's settings, so titlebar, shadow and effect always line up and there is only one place to change the radius. If the effect is not installed or disabled, the decoration's own "Border radius" setting is used.
+
+Because the effect is built against KWin's private API it has to be rebuilt after every KWin update. `./install.sh` does that for you.
 
 ## Installation
 
 ### Build Dependencies
 
-To build the packages you have to install some build-tools for your system first. If you already built something from source chances are you might have some of those installed.
-
-#### Ubuntu
+#### openSUSE Tumbleweed
 ```
-sudo apt install build-essential libkf5config-dev libkdecorations2-dev libqt5x11extras5-dev qtdeclarative5-dev extra-cmake-modules libkf5guiaddons-dev libkf5configwidgets-dev libkf5windowsystem-dev libkf5coreaddons-dev gettext
+sudo zypper install cmake gcc-c++ kf6-extra-cmake-modules qt6-base-devel kdecoration6-devel kf6-kconfig-devel kf6-kcoreaddons-devel kf6-kguiaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kwidgetsaddons-devel
 ```
 
-#### Arch Linux
-```
-sudo pacman -S cmake extra-cmake-modules kdecoration qt5-declarative qt5-x11extras
-```
+#### Everything else
+You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. If you figure out the package names for your distribution, please open a pull request.
 
-#### Fedora
-```
-sudo dnf install cmake extra-cmake-modules "cmake(Qt5Core)" "cmake(Qt5Gui)" "cmake(Qt5DBus)" "cmake(Qt5X11Extras)" "cmake(KF5GuiAddons)" "cmake(KF5WindowSystem)" "cmake(KF5I18n)" "cmake(KDecoration2)" "cmake(KF5CoreAddons)" "cmake(KF5ConfigWidgets)" "cmake(Qt5UiTools)" "cmake(KF5GlobalAccel)" kwin-devel libepoxy-devel "cmake(KF5Init)" "cmake(KF5Crash)" "cmake(KF5KIO)" "cmake(KF5Notifications)" kf5-kpackage-devel
-```
+### Install script
 
-#### openSUSE
 ```
-sudo zypper install cmake gcc-c++ extra-cmake-modules libQt5Gui-devel libQt5DBus-devel libqt5-qttools-devel libqt5-qtx11extras-devel libQt5OpenGL-devel libQt5Network-devel libepoxy-devel kconfig-devel kconfigwidgets-devel kcrash-devel kglobalaccel-devel ki18n-devel kio-devel kservice-devel kinit-devel knotifications-devel kwindowsystem-devel kguiaddons-devel kpackage-devel kwin5-devel xcb-util-devel xcb-util-cursor-devel xcb-util-wm-devel xcb-util-keysyms-devel
+git clone -b plasma6 https://github.com/n4n0GH/hello
+cd hello
+./install.sh
 ```
 
-If your system is not listed above or there are packages missing in this list, please open an issue or pull request so it can be fixed.
+This builds and installs hello. into `/usr` (it will ask for your password for that part), then rebuilds and installs KDE-Rounded-Corners from `~/Development/KDE-Rounded-Corners` if you have it there. If that checkout no longer builds against your KWin, it is updated with `git pull --ff-only` and built again.
 
-### Automated Installation
-
-#### Shell Script
-Give the [hello automagic installer](https://github.com/hello-kde/install-tool) a try. It will fetch the latest stable release from this repository and run all the commands listed down below so you can sit back and watch the terminal do all the work.
-
-#### Gentoo ebuild
-Thanks to [therealfarfetchd](https://github.com/therealfarfetchd) for providing https://github.com/therealfarfetchd/ebuilds/tree/master/kde-misc/hello which includes the entire project.
+```
+./install.sh --apply dark         # also switch decoration, colors and Plasma style to hello dark
+./install.sh --apply light        # same, light
+./install.sh --no-corners         # leave the rounded corners effect alone
+./install.sh --corners-dir DIR    # KDE-Rounded-Corners lives somewhere else
+```
 
 ### Manual Installation
-Clone the repository and create the build directory:
+
 ```
-git clone https://github.com/n4n0GH/hello
-cd hello && mkdir build && cd build
+cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
+cmake --build build -j
+sudo cmake --install build
 ```
 
-Start building with cmake:
-```
-cmake -DCMAKE_INSTALL_PREFIX=/usr ..
-make
-sudo make install
-```
+Then pick the pieces in System Settings under *Colors & Themes*: *Window Decorations*, *Colors* and *Plasma Style*. No need to restart KWin.
 
-Finally restart KWin and Plasma to clear their cache:
-```
-kwin_x11 --replace &
-plasmashell --replace &
-```
+Single parts can be left out with `-DWITH_COLOR_SCHEME=OFF`, `-DWITH_PLASMA_THEME=OFF` and `-DWITH_WINDOW_DECORATION=OFF`.
 
-You should now be able to use KDE's system settings to enable and modify the theme.
+### Uninstall
+
+```
+sudo cmake --build build --target uninstall
+```
 
 ## Donate
 

@@ -25,18 +25,15 @@
 
 #include "hello.h"
 #include "hellosettingsprovider.h"
-#include "config-hello.h"
-#include "config/helloconfigwidget.h"
 
 #include "hellobutton.h"
-#include "hellosizegrip.h"
 
 #include "helloboxshadowrenderer.h"
 
-#include <KDecoration2/DecoratedClient>
-#include <KDecoration2/DecorationButtonGroup>
-#include <KDecoration2/DecorationSettings>
-#include <KDecoration2/DecorationShadow>
+#include <KDecoration3/DecoratedWindow>
+#include <KDecoration3/DecorationButtonGroup>
+#include <KDecoration3/DecorationSettings>
+#include <KDecoration3/DecorationShadow>
 
 #include <KConfigGroup>
 #include <KColorUtils>
@@ -44,13 +41,11 @@
 #include <KPluginFactory>
 
 #include <QPainter>
-#include <QTextStream>
+#include <QHash>
+#include <QHoverEvent>
+#include <QPainterPath>
 #include <QTimer>
 #include <QDebug>
-
-#if HELLO_HAVE_X11
-#include <QX11Info>
-#endif
 
 #include <cmath>
 
@@ -58,8 +53,7 @@ K_PLUGIN_FACTORY_WITH_JSON(
     HelloDecoFactory,
     "hello.json",
     registerPlugin<Hello::Decoration>();
-    registerPlugin<Hello::Button>(QStringLiteral("button"));
-    registerPlugin<Hello::ConfigWidget>(QStringLiteral("kcmodule"));
+    registerPlugin<Hello::Button>();
 )
 
 
@@ -150,20 +144,18 @@ namespace
 namespace Hello
 {
 
-    using KDecoration2::ColorRole;
-    using KDecoration2::ColorGroup;
+    using KDecoration3::ColorRole;
+    using KDecoration3::ColorGroup;
 
     //________________________________________________________________
     static int g_sDecoCount = 0;
-    static int g_shadowSizeEnum = InternalSettings::ShadowLarge;
-    static int g_shadowStrength = 255;
-    static QColor g_shadowColor = Qt::black;
-    static QSharedPointer<KDecoration2::DecorationShadow> g_sActiveShadow;
-    static QSharedPointer<KDecoration2::DecorationShadow> g_sInactiveShadow;
+
+    // shadows are shared between all decorations that need the same one
+    static QHash<QString, std::shared_ptr<KDecoration3::DecorationShadow>> g_shadowCache;
 
     //________________________________________________________________
     Decoration::Decoration(QObject *parent, const QVariantList &args)
-        : KDecoration2::Decoration(parent, args)
+        : KDecoration3::Decoration(parent, args)
         , m_animation( new QPropertyAnimation( this ) )
     {
         g_sDecoCount++;
@@ -175,11 +167,8 @@ namespace Hello
         g_sDecoCount--;
         if (g_sDecoCount == 0) {
             // last deco destroyed, clean up shadow
-            g_sActiveShadow.clear();
-            g_sInactiveShadow.clear();
+            g_shadowCache.clear();
         }
-
-        deleteSizeGrip();
 
     }
 
@@ -189,14 +178,12 @@ namespace Hello
         if( m_opacity == value ) return;
         m_opacity = value;
         update();
-
-        if( m_sizeGrip ) m_sizeGrip->update();
     }
 
     //________________________________________________________________
     QColor Decoration::titleBarColor() const
     {
-        auto c = client().data();
+        auto c = window();
         if( hideTitleBar() ) return c->color( ColorGroup::Inactive, ColorRole::TitleBar );
         
         // if user specified a custom color per window
@@ -232,7 +219,7 @@ namespace Hello
     QColor Decoration::outlineColor() const
     {
         // despite the function's name, this is the titlebar separator
-        auto c( client().data() );
+        auto c( window() );
         if( ( !m_internalSettings->drawTitleBarSeparator() && invertSeparator() ) || ( m_internalSettings->drawTitleBarSeparator() && !invertSeparator() ) ){
             if( c->isActive() ) return titleBarColor().lighter(70);
             else return titleBarColor().lighter(85);
@@ -248,7 +235,7 @@ namespace Hello
         QColor color = ( this->titleBarColor() );
         int y = 0.2126*color.red()+0.7152*color.green()+0.0722*color.blue();
         QColor newFont ( forceBrightFonts() ? brightFont : y > 128 ? color.lighter(40) : brightFont );
-        auto c = client().data();
+        auto c = window();
         if( m_animation->state() == QPropertyAnimation::Running )
         {
             if ( m_internalSettings->matchTitleBarColor() || customColorBoxEx() ){
@@ -274,12 +261,12 @@ namespace Hello
     }
 
     //________________________________________________________________
-    void Decoration::init()
+    bool Decoration::init()
     {
-        auto c = client().data();
+        auto c = window();
 
         // active state change animation
-        m_animation->setStartValue( 0 );
+        m_animation->setStartValue( 0.0 );
         m_animation->setEndValue( 1.0 );
         m_animation->setTargetObject( this );
         m_animation->setPropertyName( "opacity" );
@@ -288,27 +275,27 @@ namespace Hello
         reconfigure();
         updateTitleBar();
         auto s = settings();
-        connect(s.data(), &KDecoration2::DecorationSettings::borderSizeChanged, this, &Decoration::recalculateBorders);
+        connect(s.get(), &KDecoration3::DecorationSettings::borderSizeChanged, this, &Decoration::recalculateBorders);
 
         // a change in font might cause the borders to change
-        connect(s.data(), &KDecoration2::DecorationSettings::fontChanged, this, &Decoration::recalculateBorders);
-        connect(s.data(), &KDecoration2::DecorationSettings::spacingChanged, this, &Decoration::recalculateBorders);
+        connect(s.get(), &KDecoration3::DecorationSettings::fontChanged, this, &Decoration::recalculateBorders);
+        connect(s.get(), &KDecoration3::DecorationSettings::spacingChanged, this, &Decoration::recalculateBorders);
 
         // buttons
-        connect(s.data(), &KDecoration2::DecorationSettings::spacingChanged, this, &Decoration::updateButtonsGeometryDelayed);
-        connect(s.data(), &KDecoration2::DecorationSettings::decorationButtonsLeftChanged, this, &Decoration::updateButtonsGeometryDelayed);
-        connect(s.data(), &KDecoration2::DecorationSettings::decorationButtonsRightChanged, this, &Decoration::updateButtonsGeometryDelayed);
+        connect(s.get(), &KDecoration3::DecorationSettings::spacingChanged, this, &Decoration::updateButtonsGeometryDelayed);
+        connect(s.get(), &KDecoration3::DecorationSettings::decorationButtonsLeftChanged, this, &Decoration::updateButtonsGeometryDelayed);
+        connect(s.get(), &KDecoration3::DecorationSettings::decorationButtonsRightChanged, this, &Decoration::updateButtonsGeometryDelayed);
 
         // full reconfiguration
-        connect(s.data(), &KDecoration2::DecorationSettings::reconfigured, this, &Decoration::reconfigure);
-        connect(s.data(), &KDecoration2::DecorationSettings::reconfigured, SettingsProvider::self(), &SettingsProvider::reconfigure, Qt::UniqueConnection );
-        connect(s.data(), &KDecoration2::DecorationSettings::reconfigured, this, &Decoration::updateButtonsGeometryDelayed);
+        connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::reconfigure);
+        connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, SettingsProvider::self(), &SettingsProvider::reconfigure, Qt::UniqueConnection );
+        connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::updateButtonsGeometryDelayed);
 
-        connect(c, &KDecoration2::DecoratedClient::adjacentScreenEdgesChanged, this, &Decoration::recalculateBorders);
-        connect(c, &KDecoration2::DecoratedClient::maximizedHorizontallyChanged, this, &Decoration::recalculateBorders);
-        connect(c, &KDecoration2::DecoratedClient::maximizedVerticallyChanged, this, &Decoration::recalculateBorders);
-        connect(c, &KDecoration2::DecoratedClient::shadedChanged, this, &Decoration::recalculateBorders);
-        connect(c, &KDecoration2::DecoratedClient::captionChanged, this, 
+        connect(c, &KDecoration3::DecoratedWindow::adjacentScreenEdgesChanged, this, &Decoration::recalculateBorders);
+        connect(c, &KDecoration3::DecoratedWindow::maximizedHorizontallyChanged, this, &Decoration::recalculateBorders);
+        connect(c, &KDecoration3::DecoratedWindow::maximizedVerticallyChanged, this, &Decoration::recalculateBorders);
+        connect(c, &KDecoration3::DecoratedWindow::shadedChanged, this, &Decoration::recalculateBorders);
+        connect(c, &KDecoration3::DecoratedWindow::captionChanged, this, 
             [this]()
             {
                 // update the caption area
@@ -316,21 +303,30 @@ namespace Hello
             }
         );
 
-        connect(c, &KDecoration2::DecoratedClient::activeChanged, this, &Decoration::updateAnimationState);
-        connect(c, &KDecoration2::DecoratedClient::widthChanged, this, &Decoration::updateTitleBar);
-        connect(c, &KDecoration2::DecoratedClient::maximizedChanged, this, &Decoration::updateTitleBar);
-        connect(c, &KDecoration2::DecoratedClient::maximizedChanged, this, &Decoration::setOpaque);
+        connect(c, &KDecoration3::DecoratedWindow::activeChanged, this, &Decoration::updateAnimationState);
+        connect(c, &KDecoration3::DecoratedWindow::widthChanged, this, &Decoration::updateTitleBar);
+        connect(c, &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::updateTitleBar);
+        connect(c, &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::setOpaque);
 
-        connect(c, &KDecoration2::DecoratedClient::widthChanged, this, &Decoration::updateButtonsGeometry);
-        connect(c, &KDecoration2::DecoratedClient::maximizedChanged, this, &Decoration::updateButtonsGeometry);
-        connect(c, &KDecoration2::DecoratedClient::adjacentScreenEdgesChanged, this, &Decoration::updateButtonsGeometry);
-        connect(c, &KDecoration2::DecoratedClient::shadedChanged, this, &Decoration::updateButtonsGeometry);
+        connect(c, &KDecoration3::DecoratedWindow::widthChanged, this, &Decoration::updateButtonsGeometry);
+        connect(c, &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::updateButtonsGeometry);
+        connect(c, &KDecoration3::DecoratedWindow::adjacentScreenEdgesChanged, this, &Decoration::updateButtonsGeometry);
+        connect(c, &KDecoration3::DecoratedWindow::shadedChanged, this, &Decoration::updateButtonsGeometry);
  
-        connect(c, &KDecoration2::DecoratedClient::activeChanged, this, &Decoration::createShadow);
-        connect(c, &KDecoration2::DecoratedClient::shadedChanged, this, &Decoration::createShadow);
+        connect(c, &KDecoration3::DecoratedWindow::activeChanged, this, &Decoration::createShadow);
+        connect(c, &KDecoration3::DecoratedWindow::shadedChanged, this, &Decoration::createShadow);
+
+        // the corner radius may differ between active and inactive windows when it follows the rounded corners effect
+        connect(c, &KDecoration3::DecoratedWindow::activeChanged, this, &Decoration::recalculateBorders);
+        connect(c, &KDecoration3::DecoratedWindow::paletteChanged, this, &Decoration::createShadow);
+
+        // keep titlebar and buttons in sync with the borders
+        connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTitleBar);
+        connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateButtonsGeometry);
 
         createButtons();
         createShadow();
+        return true;
     }
 
     //________________________________________________________________
@@ -338,38 +334,35 @@ namespace Hello
     {
         if ( m_buttonHovered == value ) return;
         m_buttonHovered = value;
-        emit buttonHoveredChanged();
+        Q_EMIT buttonHoveredChanged();
     }
 
     //________________________________________________________________
     void Decoration::hoverMoveEvent(QHoverEvent *event)
     {
-        if (objectName() != "applet-window-buttons"){
-            const bool groupContains = m_leftButtons->geometry().contains(event->posF()) || m_rightButtons->geometry().contains(event->posF());
+        if (objectName() != QLatin1String("applet-window-buttons")){
+            const bool groupContains = m_leftButtons->geometry().contains(event->position()) || m_rightButtons->geometry().contains(event->position());
             bool buttonContains = m_buttonHovered;
             if (groupContains && !m_buttonHovered){
-            for (KDecoration2::DecorationButton *button: m_leftButtons->buttons()+m_rightButtons->buttons()) {
-                buttonContains = true;
-                break;
-            }
+                buttonContains = !( m_leftButtons->buttons().isEmpty() && m_rightButtons->buttons().isEmpty() );
         }
 
             setButtonHovered(groupContains && buttonContains);
         }
-        KDecoration2::Decoration::hoverMoveEvent(event);
+        KDecoration3::Decoration::hoverMoveEvent(event);
     }
 
     //________________________________________________________________
     void Decoration::updateTitleBar()
     {
         auto s = settings();
-        auto c = client().data();
+        auto c = window();
         const bool maximized = isMaximized();
         const int width =  maximized ? c->width() : c->width() - 2*s->smallSpacing()*customButtonMargin();
         const int height = maximized ? borderTop() : borderTop() - s->smallSpacing()*customTitleBarHeight();
         const int x = maximized ? 0 : s->smallSpacing()*customButtonMargin();
         const int y = maximized ? 0 : s->smallSpacing()*customTitleBarHeight();
-        setTitleBar(QRect(x, y, width, height));
+        setTitleBar(QRectF(x, y, width, height));
     }
 
     //________________________________________________________________
@@ -378,7 +371,7 @@ namespace Hello
         if( m_internalSettings->animationsEnabled() )
         {
 
-            auto c = client().data();
+            auto c = window();
             m_animation->setDirection( c->isActive() ? QPropertyAnimation::Forward : QPropertyAnimation::Backward );
             if( m_animation->state() != QPropertyAnimation::Running ) m_animation->start();
 
@@ -387,14 +380,6 @@ namespace Hello
             update();
 
         }
-    }
-
-    //________________________________________________________________
-    void Decoration::updateSizeGripVisibility()
-    {
-        auto c = client().data();
-        if( m_sizeGrip )
-        { m_sizeGrip->setVisible( c->isResizeable() && !isMaximized() && !c->isShaded() ); }
     }
 
     //________________________________________________________________
@@ -419,16 +404,16 @@ namespace Hello
         } else {
 
             switch (settings()->borderSize()) {
-                case KDecoration2::BorderSize::None: return 0;
+                case KDecoration3::BorderSize::None: return 0;
                 default:
-                case KDecoration2::BorderSize::NoSides: return bottom ? qMax(4, baseSize) : 0;
-                case KDecoration2::BorderSize::Tiny: return bottom ? qMax(4, baseSize) : baseSize;
-                case KDecoration2::BorderSize::Normal: return baseSize*2;
-                case KDecoration2::BorderSize::Large: return baseSize*3;
-                case KDecoration2::BorderSize::VeryLarge: return baseSize*4;
-                case KDecoration2::BorderSize::Huge: return baseSize*5;
-                case KDecoration2::BorderSize::VeryHuge: return baseSize*6;
-                case KDecoration2::BorderSize::Oversized: return baseSize*10;
+                case KDecoration3::BorderSize::NoSides: return bottom ? qMax(4, baseSize) : 0;
+                case KDecoration3::BorderSize::Tiny: return bottom ? qMax(4, baseSize) : baseSize;
+                case KDecoration3::BorderSize::Normal: return baseSize*2;
+                case KDecoration3::BorderSize::Large: return baseSize*3;
+                case KDecoration3::BorderSize::VeryLarge: return baseSize*4;
+                case KDecoration3::BorderSize::Huge: return baseSize*5;
+                case KDecoration3::BorderSize::VeryHuge: return baseSize*6;
+                case KDecoration3::BorderSize::Oversized: return baseSize*10;
 
             }
 
@@ -450,16 +435,12 @@ namespace Hello
         // shadow
         createShadow();
 
-        // size grip
-        if( hasNoBorders() && m_internalSettings->drawSizeGrip() ) createSizeGrip();
-        else deleteSizeGrip();
-
     }
 
     //________________________________________________________________
     void Decoration::recalculateBorders()
     {
-        auto c = client().data();
+        auto c = window();
         auto s = settings();
 
         // left, right and bottom borders
@@ -484,7 +465,7 @@ namespace Hello
 
         }
 
-        setBorders(QMargins(left, top, right, bottom));
+        setBorders(QMarginsF(left, top, right, bottom));
 
         // extended sizes
         const int extSize = s->largeSpacing();
@@ -501,14 +482,28 @@ namespace Hello
 
         }
 
-        setResizeOnlyBorders(QMargins(extSides, 0, extSides, extBottom));
+        setResizeOnlyBorders(QMarginsF(extSides, 0, extSides, extBottom));
+
+        /*
+        tell KWin how to round the corners of the window contents, where the decoration
+        does not paint anything itself. This is what the old helloshaders effect was for.
+        The top corners only need it when there is no titlebar to cover them.
+        */
+        const qreal radius = customRadius();
+        const bool roundBottom = hasNoBorders() && !c->isShaded() && !isBottomEdge();
+        const bool roundTop = hideTitleBar() && hasNoBorders() && !isTopEdge();
+        setBorderRadius( KDecoration3::BorderRadius(
+            ( roundTop && !isLeftEdge() ) ? radius : 0,
+            ( roundTop && !isRightEdge() ) ? radius : 0,
+            ( roundBottom && !isRightEdge() ) ? radius : 0,
+            ( roundBottom && !isLeftEdge() ) ? radius : 0 ) );
     }
 
     //________________________________________________________________
     void Decoration::createButtons()
     {
-        m_leftButtons = new KDecoration2::DecorationButtonGroup(KDecoration2::DecorationButtonGroup::Position::Left, this, &Button::create);
-        m_rightButtons = new KDecoration2::DecorationButtonGroup(KDecoration2::DecorationButtonGroup::Position::Right, this, &Button::create);
+        m_leftButtons = new KDecoration3::DecorationButtonGroup(KDecoration3::DecorationButtonGroup::Position::Left, this, &Button::create);
+        m_rightButtons = new KDecoration3::DecorationButtonGroup(KDecoration3::DecorationButtonGroup::Position::Right, this, &Button::create);
         updateButtonsGeometry();
     }
 
@@ -527,11 +522,13 @@ namespace Hello
         const int verticalOffset = (isTopEdge() ? s->smallSpacing()*customTitleBarHeight():0) + (captionHeight()-buttonHeight())/2;
         const int vPadding = isTopEdge() ? 0 : s->smallSpacing()*customTitleBarHeight();
         const int hPadding = s->smallSpacing()*customButtonMargin();
-        foreach( const QPointer<KDecoration2::DecorationButton>& button, m_leftButtons->buttons() + m_rightButtons->buttons() )
+        const auto buttons = m_leftButtons->buttons() + m_rightButtons->buttons();
+        for( KDecoration3::DecorationButton* button : buttons )
         {
-            button.data()->setGeometry( QRectF( QPoint( 0, 0 ), QSizeF( bWidth, bHeight ) ) );
-            static_cast<Button*>( button.data() )->setOffset( QPointF( 0, verticalOffset ) );
-            static_cast<Button*>( button.data() )->setIconSize( QSize( bWidth, bWidth ) );
+            button->setGeometry( QRectF( QPointF( 0, 0 ), QSizeF( bWidth, bHeight ) ) );
+            static_cast<Button*>( button )->setFlag( Button::FlagNone );
+            static_cast<Button*>( button )->setOffset( QPointF( 0, verticalOffset ) );
+            static_cast<Button*>( button )->setIconSize( QSize( bWidth, bWidth ) );
         }
 
         // left buttons
@@ -545,8 +542,8 @@ namespace Hello
             if( isLeftEdge() )
             {
                 // add offsets on the side buttons, to preserve padding, but satisfy Fitts's law
-                auto button = static_cast<Button*>( m_leftButtons->buttons().front().data() );
-                button->setGeometry( QRectF( QPoint( 0, 0 ), QSizeF( bWidth + hPadding, bHeight ) ) );
+                auto button = static_cast<Button*>( m_leftButtons->buttons().front() );
+                button->setGeometry( QRectF( QPointF( 0, 0 ), QSizeF( bWidth + hPadding, bHeight ) ) );
                 button->setFlag( Button::FlagFirstInList );
                 button->setHorizontalOffset( hPadding );
 
@@ -567,8 +564,8 @@ namespace Hello
             if( isRightEdge() )
             {
 
-                auto button = static_cast<Button*>( m_rightButtons->buttons().back().data() );
-                button->setGeometry( QRectF( QPoint( 0, 0 ), QSizeF( bWidth + hPadding, bHeight ) ) );
+                auto button = static_cast<Button*>( m_rightButtons->buttons().back() );
+                button->setGeometry( QRectF( QPointF( 0, 0 ), QSizeF( bWidth + hPadding, bHeight ) ) );
                 button->setFlag( Button::FlagLastInList );
 
                 m_rightButtons->setPos(QPointF(size().width() - m_rightButtons->geometry().width(), vPadding));
@@ -582,10 +579,10 @@ namespace Hello
     }
 
     //________________________________________________________________
-    void Decoration::paint(QPainter *painter, const QRect &repaintRegion)
+    void Decoration::paint(QPainter *painter, const QRectF &repaintRegion)
     {
         // TODO: optimize based on repaintRegion
-        auto c = client().data();
+        auto c = window();
         auto s = settings();
         
         // paint background
@@ -603,7 +600,7 @@ namespace Hello
             }
 
             // clip away the top part
-            if( !hideTitleBar() ) painter->setClipRect(0, borderTop(), size().width(), size().height() - borderTop(), Qt::IntersectClip);
+            if( !hideTitleBar() ) painter->setClipRect(QRectF(0, borderTop(), size().width(), size().height() - borderTop()), Qt::IntersectClip);
 
             if( s->isAlphaChannelSupported() ){
                 painter->drawRoundedRect(rect(), customRadius(), customRadius());
@@ -624,18 +621,16 @@ namespace Hello
                 c->color( ColorGroup::Active, ColorRole::TitleBar ):
                 c->color( ColorGroup::Inactive, ColorRole::Foreground ) );
 
-            painter->drawRect( rect().adjusted( 0, 0, -1, -1 ) );
+            painter->drawRect( rect().adjusted( 0, 0, -1, -1 ).toRect() );
             painter->restore();
         }
 
         // draw highlight box
         // TODO: make this behave like the size grip which is drawn above any content inside the window frame
         if( drawHighlight() ){
-            const QRect titleRect(QPoint(0, 0), QSize(size().width(), borderTop()));
+            const QRectF titleRect(QPointF(0, 0), QSizeF(size().width(), borderTop()));
             const QColor titleBarColor = (  this->titleBarColor() );
-            const QRect windowRect( 
-                QPoint(0, 0), 
-                QSize( size().width(), size().height() ) );
+            const QRectF windowRect( QPointF(0, 0), size() );
             QLinearGradient gradient( 0, 0, 0, titleRect.height() );
             gradient.setColorAt(0.0, titleBarColor.lighter(200));
             gradient.setColorAt(0.25, titleBarColor);
@@ -654,10 +649,10 @@ namespace Hello
     }
 
     //________________________________________________________________
-    void Decoration::paintTitleBar(QPainter *painter, const QRect &repaintRegion)
+    void Decoration::paintTitleBar(QPainter *painter, const QRectF &repaintRegion)
     {
-        const auto c = client().data();
-        const QRect titleRect(QPoint(0, 0), QSize(size().width(), borderTop()));
+        const auto c = window();
+        const QRectF titleRect(QPointF(0, 0), QSizeF(size().width(), borderTop()));
         const QColor titleBarColor = (  this->titleBarColor() );
         auto l = m_internalSettings->drawTitleHighlight();
 
@@ -729,7 +724,7 @@ namespace Hello
             painter->setRenderHint( QPainter::Antialiasing, false );
             painter->setBrush( Qt::NoBrush );
             painter->setPen( outlineColor );
-            painter->drawLine( titleRect.bottomLeft(), titleRect.bottomRight() );
+            painter->drawLine( QPointF( titleRect.left(), titleRect.bottom() - 1 ), QPointF( titleRect.right() - 1, titleRect.bottom() - 1 ) );
         }
 
         painter->restore();
@@ -739,7 +734,7 @@ namespace Hello
             painter->setFont(s->font());
             painter->setPen( fontColor() );
             const auto cR = captionRect();
-            const QString caption = painter->fontMetrics().elidedText(c->caption(), Qt::ElideMiddle, cR.first.width());
+            const QString caption = QFontMetricsF( s->font() ).elidedText(c->caption(), Qt::ElideMiddle, cR.first.width());
             painter->drawText(cR.first, cR.second | Qt::TextSingleLine, caption);
         }
 
@@ -749,7 +744,7 @@ namespace Hello
 
         // if (isHovered())
         // {
-        //     emit buttonHoveredChanged(b);
+        //     Q_EMIT buttonHoveredChanged(b);
         // }
 
     }
@@ -778,8 +773,14 @@ namespace Hello
     //________________________________________________________________
     int Decoration::customRadius() const
     {
-        const int radius = m_internalSettings->borderRadiusSpin();
-        return radius;
+        if( m_internalSettings->matchCornersEffect() )
+        {
+            // -1 when the effect is not installed or was turned off
+            const int effectRadius = SettingsProvider::self()->cornersEffectRadius( window()->isActive() );
+            if( effectRadius >= 0 ) return effectRadius;
+        }
+
+        return m_internalSettings->borderRadiusSpin();
     }
 
     //________________________________________________________________
@@ -794,12 +795,12 @@ namespace Hello
     { return hideTitleBar() ? borderTop() : borderTop() - settings()->smallSpacing()*(customTitleBarHeight() + customTitleBarHeight() ) - 1; }
 
     //________________________________________________________________
-    QPair<QRect,Qt::Alignment> Decoration::captionRect() const
+    QPair<QRectF,Qt::Alignment> Decoration::captionRect() const
     {
-        if( hideTitleBar() ) return qMakePair( QRect(), Qt::AlignCenter );
+        if( hideTitleBar() ) return qMakePair( QRectF(), Qt::Alignment( Qt::AlignCenter ) );
         else {
 
-            auto c = client().data();
+            auto c = window();
             const int leftOffset = m_leftButtons->buttons().isEmpty() ?
                 customButtonMargin()*settings()->smallSpacing():
                 m_leftButtons->geometry().x() + m_leftButtons->geometry().width() + customButtonMargin()*settings()->smallSpacing();
@@ -810,35 +811,35 @@ namespace Hello
 
          
             const int yOffset = settings()->smallSpacing()*customTitleBarHeight();
-            const QRect maxRect( leftOffset, yOffset, size().width() - leftOffset - rightOffset, captionHeight() );
+            const QRectF maxRect( leftOffset, yOffset, size().width() - leftOffset - rightOffset, captionHeight() );
 
             switch( m_internalSettings->titleAlignment() )
             {
                 case InternalSettings::AlignLeft:
-                return qMakePair( maxRect, Qt::AlignVCenter|Qt::AlignLeft );
+                return qMakePair( maxRect, Qt::Alignment( Qt::AlignVCenter|Qt::AlignLeft ) );
 
                 case InternalSettings::AlignRight:
-                return qMakePair( maxRect, Qt::AlignVCenter|Qt::AlignRight );
+                return qMakePair( maxRect, Qt::Alignment( Qt::AlignVCenter|Qt::AlignRight ) );
 
                 case InternalSettings::AlignCenter:
-                return qMakePair( maxRect, Qt::AlignCenter );
+                return qMakePair( maxRect, Qt::Alignment( Qt::AlignCenter ) );
 
                 default:
                 case InternalSettings::AlignCenterFullWidth:
                 {
 
                     // full caption rect
-                    const QRect fullRect = QRect( 0, yOffset, size().width(), captionHeight() );
-                    QRect boundingRect( settings()->fontMetrics().boundingRect( c->caption()).toRect() );
+                    const QRectF fullRect( 0, yOffset, size().width(), captionHeight() );
+                    QRectF boundingRect( settings()->fontMetrics().boundingRect( c->caption() ) );
 
                     // text bounding rect
                     boundingRect.setTop( yOffset );
                     boundingRect.setHeight( captionHeight() );
                     boundingRect.moveLeft( ( size().width() - boundingRect.width() )/2 );
 
-                    if( boundingRect.left() < leftOffset ) return qMakePair( maxRect, Qt::AlignVCenter|Qt::AlignLeft );
-                    else if( boundingRect.right() > size().width() - rightOffset ) return qMakePair( maxRect, Qt::AlignVCenter|Qt::AlignRight );
-                    else return qMakePair(fullRect, Qt::AlignCenter);
+                    if( boundingRect.left() < leftOffset ) return qMakePair( maxRect, Qt::Alignment( Qt::AlignVCenter|Qt::AlignLeft ) );
+                    else if( boundingRect.right() > size().width() - rightOffset ) return qMakePair( maxRect, Qt::Alignment( Qt::AlignVCenter|Qt::AlignRight ) );
+                    else return qMakePair( fullRect, Qt::Alignment( Qt::AlignCenter ) );
 
                 }
 
@@ -851,30 +852,48 @@ namespace Hello
     //________________________________________________________________
     void Decoration::createShadow()
     {
-        QSharedPointer<KDecoration2::DecorationShadow> sShadow;
-        auto c = client().data();
-        if ( c->isActive() ) {
-            sShadow = g_sActiveShadow;
-        } else {
-            sShadow = g_sInactiveShadow;
+        auto c = window();
+
+        const int shadowSizeEnum = m_internalSettings->shadowSize();
+        const QColor shadowColor = m_internalSettings->shadowColor();
+        const int radius = customRadius();
+
+        const CompositeShadowParams params = lookupShadowParams( shadowSizeEnum );
+        if( params.isNone() )
+        {
+            setShadow( std::shared_ptr<KDecoration3::DecorationShadow>() );
+            return;
         }
 
-        if (!sShadow
-                || g_shadowSizeEnum != m_internalSettings->shadowSize()
-                || g_shadowStrength != m_internalSettings->shadowStrength()
-                || g_shadowColor != m_internalSettings->shadowColor())
+        // shadow strength, reduced for inactive windows
+        qreal strength = static_cast<qreal>( m_internalSettings->shadowStrength() ) / 255.0;
+        if( !c->isActive() )
         {
-            g_shadowSizeEnum = m_internalSettings->shadowSize();
-            g_shadowStrength = m_internalSettings->shadowStrength();
-            g_shadowColor = m_internalSettings->shadowColor();
-
-
-            const CompositeShadowParams params = lookupShadowParams(g_shadowSizeEnum);
-            if (params.isNone()) {
-                sShadow.clear();
-                setShadow(sShadow);
-                return;
+            switch( m_internalSettings->inactiveShadowBehaviour() )
+            {
+                default:
+                case InternalSettings::RegularShadows: strength /= 2; break;
+                case InternalSettings::LightShadows: strength /= 4; break;
+                case InternalSettings::NoShadows: strength = 0; break;
             }
+        }
+
+        // the outline drawn around the window depends on how bright the window is
+        const QColor windowColor = c->palette().color( QPalette::Window );
+        const int y = 0.2126*windowColor.red() + 0.7152*windowColor.green() + 0.0722*windowColor.blue();
+        const bool dark = y < 180;
+
+        const QString key = QStringLiteral( "%1|%2|%3|%4|%5|%6" )
+            .arg( shadowSizeEnum )
+            .arg( shadowColor.rgba() )
+            .arg( radius )
+            .arg( qRound( strength*1000 ) )
+            .arg( dark )
+            .arg( c->isShaded() ? qRound( borderTop() ) : -1 );
+
+        auto& shadow = g_shadowCache[key];
+        if( !shadow )
+        {
 
             auto withOpacity = [](const QColor &color, qreal opacity) -> QColor {
                 QColor c(color);
@@ -885,28 +904,15 @@ namespace Hello
             const QSize boxSize = BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius)
                 .expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius));
 
-
             BoxShadowRenderer shadowRenderer;
-            shadowRenderer.setBorderRadius(customRadius() + 0.5);
+            shadowRenderer.setBorderRadius(radius + 0.5);
             shadowRenderer.setBoxSize(boxSize);
             shadowRenderer.setDevicePixelRatio(1.0); // TODO: Create HiDPI shadows?
 
-            qreal strength = static_cast<qreal>(g_shadowStrength) / 255.0;
-
-            // set shadow strength values for inactive windows
-            if ( !c->isActive() ) {
-                if(m_internalSettings->inactiveShadowBehaviour() == 0){
-                    strength /= 2;
-                } else if (m_internalSettings->inactiveShadowBehaviour() == 1){
-                    strength /= 4;
-                } else if (m_internalSettings->inactiveShadowBehaviour() == 2){
-                    strength = 0;
-                }
-            }
             shadowRenderer.addShadow(params.shadow1.offset, params.shadow1.radius,
-                withOpacity(g_shadowColor, params.shadow1.opacity * strength));
+                withOpacity(shadowColor, params.shadow1.opacity * strength));
             shadowRenderer.addShadow(params.shadow2.offset, params.shadow2.radius,
-                withOpacity(g_shadowColor, params.shadow2.opacity * strength));
+                withOpacity(shadowColor, params.shadow2.opacity * strength));
 
             QImage shadowTexture = shadowRenderer.render();
 
@@ -918,97 +924,56 @@ namespace Hello
             QRect boxRect(QPoint(0, 0), boxSize);
             boxRect.moveCenter(outerRect.center());
 
-
             // Mask out inner rect.
             const QMargins padding = QMargins(
                 boxRect.left() - outerRect.left() - Metrics::Shadow_Overlap - params.offset.x(),
                 boxRect.top() - outerRect.top() - Metrics::Shadow_Overlap - params.offset.y(),
                 outerRect.right() - boxRect.right() - Metrics::Shadow_Overlap + params.offset.x(),
                 outerRect.bottom() - boxRect.bottom() - Metrics::Shadow_Overlap + params.offset.y());
-            const QRect innerRect = outerRect - padding;   
+            const QRect innerRect = outerRect - padding;
 
-            // const int cHeight = c->height();
-            // const int cWidth = c->width();
             const QRect titleRect(
                 QPoint(
-                    boxRect.left() - outerRect.left() - Metrics::Shadow_Overlap - params.offset.x(), 
+                    boxRect.left() - outerRect.left() - Metrics::Shadow_Overlap - params.offset.x(),
                     boxRect.top() - outerRect.top() - Metrics::Shadow_Overlap - params.offset.y()
-                ), 
-                QSize(boxRect.width() + (outerRect.left() + Metrics::Shadow_Overlap + params.offset.x())*2, borderTop()));
+                ),
+                QSize(boxRect.width() + (outerRect.left() + Metrics::Shadow_Overlap + params.offset.x())*2, qRound( borderTop() )));
 
-            QColor windowColor = c->palette().color(QPalette::Window);
-            int y = 0.2126*windowColor.red()+0.7152*windowColor.green()+0.0722*windowColor.blue();
             painter.setPen(Qt::NoPen);
             painter.setBrush(Qt::black);
-            if(y < 180){
+            if( dark ){
                 painter.setCompositionMode(QPainter::CompositionMode_Darken);
             } else {
                 painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
-
             }
             painter.drawRoundedRect(
                 c->isShaded() ? titleRect : innerRect,
-                customRadius() + 0.5,
-                customRadius() + 0.5);
+                radius + 0.5,
+                radius + 0.5);
 
-            // Draw outline            
-            if(y < 180){
-                painter.setPen(g_shadowColor);
+            // Draw outline
+            if( dark ){
+                painter.setPen(shadowColor);
                 painter.setCompositionMode(QPainter::CompositionMode_Darken);
             } else {
-                painter.setPen(withOpacity(g_shadowColor, 0.6 * strength));
+                painter.setPen(withOpacity(shadowColor, 0.6 * strength));
                 painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
             }
             painter.setBrush(Qt::NoBrush);
             painter.drawRoundedRect(
                 c->isShaded() ? titleRect : innerRect,
-                customRadius() - 0.5,
-                customRadius() - 0.5);
+                qMax( 0.0, radius - 0.5 ),
+                qMax( 0.0, radius - 0.5 ));
 
             painter.end();
 
-            sShadow = QSharedPointer<KDecoration2::DecorationShadow>::create();
-            sShadow->setPadding(padding);
-            sShadow->setInnerShadowRect(QRect(outerRect.center(), QSize(1, 1)));
-            sShadow->setShadow(shadowTexture);
+            shadow = std::make_shared<KDecoration3::DecorationShadow>();
+            shadow->setPadding(padding);
+            shadow->setInnerShadowRect(QRect(outerRect.center(), QSize(1, 1)));
+            shadow->setShadow(shadowTexture);
         }
 
-        setShadow(sShadow);
-    }
-
-    //_________________________________________________________________
-    void Decoration::createSizeGrip()
-    {
-
-        // do nothing if size grip already exist
-        if( m_sizeGrip ) return;
-
-        #if HELLO_HAVE_X11
-        if( !QX11Info::isPlatformX11() ) return;
-
-        // access client
-        auto c = client().data();
-        if( !c ) return;
-
-        if( c->windowId() != 0 )
-        {
-            m_sizeGrip = new SizeGrip( this );
-            connect( c, &KDecoration2::DecoratedClient::maximizedChanged, this, &Decoration::updateSizeGripVisibility );
-            connect( c, &KDecoration2::DecoratedClient::shadedChanged, this, &Decoration::updateSizeGripVisibility );
-            connect( c, &KDecoration2::DecoratedClient::resizeableChanged, this, &Decoration::updateSizeGripVisibility );
-        }
-        #endif
-
-    }
-
-    //_________________________________________________________________
-    void Decoration::deleteSizeGrip()
-    {
-        if( m_sizeGrip )
-        {
-            m_sizeGrip->deleteLater();
-            m_sizeGrip = nullptr;
-        }
+        setShadow(shadow);
     }
 
 } // namespace

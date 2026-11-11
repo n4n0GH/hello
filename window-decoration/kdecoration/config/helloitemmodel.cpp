@@ -41,10 +41,10 @@ namespace Hello
         m_sortColumn = column;
         m_sortOrder = order;
 
-        // emit signals and call private methods
-        emit layoutAboutToBeChanged();
+        // Q_EMIT signals and call private methods
+        Q_EMIT layoutAboutToBeChanged();
         privateSort( column, order );
-        emit layoutChanged();
+        Q_EMIT layoutChanged();
 
     }
 

@@ -72,7 +72,7 @@ namespace Hello
         //! flags
         Qt::ItemFlags flags(const QModelIndex &index) const override
         {
-            if (!index.isValid()) return nullptr;
+            if (!index.isValid()) return Qt::NoItemFlags;
             return Qt::ItemIsEnabled | Qt::ItemIsSelectable;
         }
 
@@ -138,10 +138,10 @@ namespace Hello
         virtual void add( const ValueType& value )
         {
 
-            emit layoutAboutToBeChanged();
+            Q_EMIT layoutAboutToBeChanged();
             _add( value );
             privateSort();
-            emit layoutChanged();
+            Q_EMIT layoutChanged();
 
         }
 
@@ -153,13 +153,13 @@ namespace Hello
             // this avoids sending useless signals
             if( values.empty() ) return;
 
-            emit layoutAboutToBeChanged();
+            Q_EMIT layoutAboutToBeChanged();
 
             for( typename List::const_iterator iter = values.begin(); iter != values.end(); iter++ )
             { _add( *iter ); }
 
             privateSort();
-            emit layoutChanged();
+            Q_EMIT layoutChanged();
 
         }
 
@@ -167,15 +167,15 @@ namespace Hello
         //! insert values
         virtual void insert( const QModelIndex& index, const ValueType& value )
         {
-            emit layoutAboutToBeChanged();
+            Q_EMIT layoutAboutToBeChanged();
             _insert( index, value );
-            emit layoutChanged();
+            Q_EMIT layoutChanged();
         }
 
         //! insert values
         virtual void insert( const QModelIndex& index, const List& values )
         {
-            emit layoutAboutToBeChanged();
+            Q_EMIT layoutAboutToBeChanged();
 
             // need to loop in reverse order so that the "values" ordering is preserved
             ListIterator iter( values );
@@ -183,7 +183,7 @@ namespace Hello
             while( iter.hasPrevious() )
             { _insert( index, iter.previous() ); }
 
-            emit layoutChanged();
+            Q_EMIT layoutChanged();
 
         }
 
@@ -192,11 +192,11 @@ namespace Hello
         {
             if( !index.isValid() ) add( value );
             else {
-                emit layoutAboutToBeChanged();
+                Q_EMIT layoutAboutToBeChanged();
                 setIndexSelected( index, false );
                 _values[index.row()] = value;
                 setIndexSelected( index, true );
-                emit layoutChanged();
+                Q_EMIT layoutChanged();
             }
         }
 
@@ -204,9 +204,9 @@ namespace Hello
         virtual void remove( const ValueType& value )
         {
 
-            emit layoutAboutToBeChanged();
+            Q_EMIT layoutAboutToBeChanged();
             _remove( value );
-            emit layoutChanged();
+            Q_EMIT layoutChanged();
 
         }
 
@@ -218,10 +218,10 @@ namespace Hello
             // this avoids sending useless signals
             if( values.empty() ) return;
 
-            emit layoutAboutToBeChanged();
+            Q_EMIT layoutAboutToBeChanged();
             for( typename List::const_iterator iter = values.begin(); iter != values.end(); iter++ )
             { _remove( *iter ); }
-            emit layoutChanged();
+            Q_EMIT layoutChanged();
 
         }
 
@@ -238,7 +238,7 @@ namespace Hello
         virtual void update( List values )
         {
 
-            emit layoutAboutToBeChanged();
+            Q_EMIT layoutAboutToBeChanged();
 
             // store values to be removed
             List removed_values;
@@ -266,7 +266,7 @@ namespace Hello
             { _add( *iter ); }
 
             privateSort();
-            emit layoutChanged();
+            Q_EMIT layoutChanged();
 
         }
 
@@ -274,11 +274,11 @@ namespace Hello
         virtual void set( const List& values )
         {
 
-            emit layoutAboutToBeChanged();
+            Q_EMIT layoutAboutToBeChanged();
             _values = values;
             _selection.clear();
             privateSort();
-            emit layoutChanged();
+            Q_EMIT layoutChanged();
        }
 
         //! return all values

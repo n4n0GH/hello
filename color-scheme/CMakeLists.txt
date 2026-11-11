@@ -1,8 +1,2 @@
-project(hello-color-scheme)
-
-set(COLOR_THEMES
-    HelloDark.colors
-    HelloLight.colors)
-
-install(FILES ${COLOR_THEMES}
-        DESTINATION "${CMAKE_INSTALL_PREFIX}/share/color-schemes")
+install(FILES HelloDark.colors HelloLight.colors
+        DESTINATION ${KDE_INSTALL_DATADIR}/color-schemes)

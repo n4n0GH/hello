@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Modify the appearance of window decorations",
+        "Icon": "preferences-system-windows",
+        "Name": "Hello Window Decoration"
+    },
+    "X-KDE-Keywords": "hello,decoration",
+    "X-KDE-ParentApp": "kcontrol",
+    "X-KDE-Weight": 60
+}

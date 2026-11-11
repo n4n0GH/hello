@@ -36,20 +36,20 @@ namespace Hello
 {
 
     //_________________________________________________________
-    ConfigWidget::ConfigWidget( QWidget* parent, const QVariantList &args ):
-        KCModule(parent, args),
+    ConfigWidget::ConfigWidget( QObject* parent, const KPluginMetaData& data, const QVariantList& ):
+        KCModule( parent, data ),
         m_configuration( KSharedConfig::openConfig( QStringLiteral( "hellorc" ) ) ),
         m_changed( false )
     {
 
         // configuration
-        m_ui.setupUi( this );
+        m_ui.setupUi( widget() );
 
         // track ui changes
         connect( m_ui.titleAlignment, SIGNAL(currentIndexChanged(int)), SLOT(updateChanged()) );
         // connect( m_ui.outlineCloseButton, SIGNAL(clicked()), SLOT(updateChanged()) );
         connect( m_ui.drawBorderOnMaximizedWindows, SIGNAL(clicked()), SLOT(updateChanged()) );
-        connect( m_ui.drawSizeGrip, SIGNAL(clicked()), SLOT(updateChanged()) );
+        connect( m_ui.matchCornersEffect, SIGNAL(clicked()), SLOT(updateChanged()) );
         connect( m_ui.drawBackgroundGradient, SIGNAL(clicked()), SLOT(updateChanged()) );
         connect( m_ui.drawTitleBarSeparator, SIGNAL(clicked()), SLOT(updateChanged()) );
         connect( m_ui.matchTitleBarColor, SIGNAL(currentIndexChanged(int)), SLOT( updateChanged()) );
@@ -109,7 +109,7 @@ namespace Hello
         m_ui.titleAlignment->setCurrentIndex( m_internalSettings->titleAlignment() );
         m_ui.drawBorderOnMaximizedWindows->setChecked( m_internalSettings->drawBorderOnMaximizedWindows() );
         // m_ui.outlineCloseButton->setChecked( m_internalSettings->outlineCloseButton() );
-        m_ui.drawSizeGrip->setChecked( m_internalSettings->drawSizeGrip() );
+        m_ui.matchCornersEffect->setChecked( m_internalSettings->matchCornersEffect() );
         m_ui.drawBackgroundGradient->setChecked( m_internalSettings->drawBackgroundGradient() );
         m_ui.animationsEnabled->setChecked( m_internalSettings->animationsEnabled() );
         m_ui.animationsDuration->setValue( m_internalSettings->animationsDuration() );
@@ -167,7 +167,7 @@ namespace Hello
         m_internalSettings->setTitleAlignment( m_ui.titleAlignment->currentIndex() );
         // m_internalSettings->setOutlineCloseButton( m_ui.outlineCloseButton->isChecked() );
         m_internalSettings->setDrawBorderOnMaximizedWindows( m_ui.drawBorderOnMaximizedWindows->isChecked() );
-        m_internalSettings->setDrawSizeGrip( m_ui.drawSizeGrip->isChecked() );
+        m_internalSettings->setMatchCornersEffect( m_ui.matchCornersEffect->isChecked() );
         m_internalSettings->setDrawBackgroundGradient( m_ui.drawBackgroundGradient->isChecked() );
         m_internalSettings->setAnimationsEnabled( m_ui.animationsEnabled->isChecked() );
         m_internalSettings->setAnimationsDuration( m_ui.animationsDuration->value() );
@@ -215,13 +215,13 @@ namespace Hello
 
         // needed to tell kwin to reload when running from external kcmshell
         {
-            QDBusMessage message = QDBusMessage::createSignal("/KWin", "org.kde.KWin", "reloadConfig");
+            QDBusMessage message = QDBusMessage::createSignal( QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"), QStringLiteral("reloadConfig") );
             QDBusConnection::sessionBus().send(message);
         }
 
         // needed for hello style to reload shadows
         {
-            QDBusMessage message( QDBusMessage::createSignal("/HelloDecoration",  "org.kde.Hello.Style", "reparseConfiguration") );
+            QDBusMessage message( QDBusMessage::createSignal( QStringLiteral("/HelloDecoration"), QStringLiteral("org.kde.Hello.Style"), QStringLiteral("reparseConfiguration") ) );
             QDBusConnection::sessionBus().send(message);
         }
 
@@ -238,7 +238,7 @@ namespace Hello
         // assign to ui
         m_ui.titleAlignment->setCurrentIndex( m_internalSettings->titleAlignment() );
         m_ui.drawBorderOnMaximizedWindows->setChecked( m_internalSettings->drawBorderOnMaximizedWindows() );
-        m_ui.drawSizeGrip->setChecked( m_internalSettings->drawSizeGrip() );
+        m_ui.matchCornersEffect->setChecked( m_internalSettings->matchCornersEffect() );
         m_ui.drawBackgroundGradient->setChecked( m_internalSettings->drawBackgroundGradient() );
         m_ui.animationsEnabled->setChecked( m_internalSettings->animationsEnabled() );
         m_ui.animationsDuration->setValue( m_internalSettings->animationsDuration() );
@@ -289,7 +289,7 @@ namespace Hello
         if( m_ui.titleAlignment->currentIndex() != m_internalSettings->titleAlignment() ) modified = true;
         // else if( m_ui.outlineCloseButton->isChecked() != m_internalSettings->outlineCloseButton() ) modified = true;
         else if( m_ui.drawBorderOnMaximizedWindows->isChecked() !=  m_internalSettings->drawBorderOnMaximizedWindows() ) modified = true;
-        else if( m_ui.drawSizeGrip->isChecked() !=  m_internalSettings->drawSizeGrip() ) modified = true;
+        else if( m_ui.matchCornersEffect->isChecked() !=  m_internalSettings->matchCornersEffect() ) modified = true;
         else if( m_ui.drawBackgroundGradient->isChecked() !=  m_internalSettings->drawBackgroundGradient() ) modified = true;
         else if( m_ui.matchTitleBarColor->currentIndex() != m_internalSettings->matchTitleBarColor() ) modified = true;
         else if( m_ui.customColorBox->isChecked() != m_internalSettings->customColorBox() ) modified = true;
@@ -336,7 +336,7 @@ namespace Hello
     //_______________________________________________
     void ConfigWidget::setChanged( bool value )
     {
-        emit changed( value );
+        setNeedsSave( value );
     }
 
 }

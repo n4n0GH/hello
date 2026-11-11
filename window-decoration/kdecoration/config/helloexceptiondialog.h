@@ -72,12 +72,12 @@ namespace Hello
         virtual void setChanged( bool value )
         {
             m_changed = value;
-            emit changed( value );
+            Q_EMIT changed( value );
         }
 
         protected Q_SLOTS:
 
-        //* check whether configuration is changed and emit appropriate signal if yes
+        //* check whether configuration is changed and Q_EMIT appropriate signal if yes
         virtual void updateChanged();
 
         private Q_SLOTS:

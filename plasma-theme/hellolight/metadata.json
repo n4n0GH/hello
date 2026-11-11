@@ -1,0 +1,19 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "n4n0@tuta.io",
+                "Name": "n4n0"
+            }
+        ],
+        "Category": "",
+        "Description": "hello light Plasma style",
+        "EnabledByDefault": true,
+        "Id": "hellolight",
+        "License": "CC-BY-SA",
+        "Name": "hello light",
+        "Version": "6.0.0",
+        "Website": "https://github.com/n4n0GH/hello"
+    },
+    "X-Plasma-API": "5.0"
+}

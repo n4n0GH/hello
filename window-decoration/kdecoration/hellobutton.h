@@ -22,7 +22,7 @@
 * You should have received a copy of the GNU General Public License
 * along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
-#include <KDecoration2/DecorationButton>
+#include <KDecoration3/DecorationButton>
 #include "hellodecoration.h"
 
 #include <QHash>
@@ -32,7 +32,7 @@
 namespace Hello
 {
 
-    class Button : public KDecoration2::DecorationButton
+    class Button : public KDecoration3::DecorationButton
     {
         Q_OBJECT
 
@@ -48,10 +48,10 @@ namespace Hello
         virtual ~Button() = default;
 
         //* button creation
-        static Button *create(KDecoration2::DecorationButtonType type, KDecoration2::Decoration *decoration, QObject *parent);
+        static Button *create(KDecoration3::DecorationButtonType type, KDecoration3::Decoration *decoration, QObject *parent);
 
         //* render
-        virtual void paint(QPainter *painter, const QRect &repaintRegion) override;
+        void paint(QPainter *painter, const QRectF &repaintRegion) override;
 
         //* flag
         enum Flag
@@ -110,7 +110,7 @@ namespace Hello
         private:
 
         //* private constructor
-        explicit Button(KDecoration2::DecorationButtonType type, Decoration *decoration, QObject *parent = nullptr);
+        explicit Button(KDecoration3::DecorationButtonType type, Decoration *decoration, QObject *parent = nullptr);
 
         //* draw button icon
         void drawIcon( QPainter *) const;

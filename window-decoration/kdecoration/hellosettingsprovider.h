@@ -47,12 +47,25 @@ namespace Hello
         //* internal settings for given decoration
         InternalSettingsPtr internalSettings(Decoration *) const;
 
+        /**
+        corner radius used by the KDE-Rounded-Corners ("ShapeCorners") KWin effect,
+        or -1 if that effect is not installed or has been disabled
+        */
+        int cornersEffectRadius( bool active ) const
+        { return active ? m_effectRadius : m_effectInactiveRadius; }
+
         public Q_SLOTS:
 
         //* reconfigure
         void reconfigure();
 
         private:
+
+        //* read the configuration of the rounded corners effect
+        void readCornersEffect();
+
+        int m_effectRadius = -1;
+        int m_effectInactiveRadius = -1;
 
         //* contructor
         SettingsProvider();

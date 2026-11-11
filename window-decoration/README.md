@@ -26,85 +26,9 @@ Looks great  with light and dark color schemes. Shown here with ![Arc](https://g
 
 ## Building and Installation
 
-### Automated Installation
+The decoration is built together with the rest of hello. on Plasma 6, see the [main README](../README.md#installation). It uses the KDecoration3 border radius API, so it needs a recent Plasma 6 (developed against 6.8).
 
-#### Ubuntu > 18.04
-```
-sudo add-apt-repository ppa:krisives/kde-hello
-sudo apt install kde-hello
-```
-Made and maintained by [krisives](https://github.com/krisives)
-
-#### Arch Linux
-```
-yay -S hello-kde-git
-```
-Made and maintained by ToxicSalt
-
-### Manual Installation
-
-Before proceeding with the actual installation process, make sure you have the following dependencies installed:
-
-* cmake
-* g++ / clang
-* extra-cmake-modules
-* libkdecorations2-dev
-* libkf5guiaddons-dev
-* libkf5configwidgets-dev
-* libkf5windowsystem-dev
-* libkf5package-dev
-* libqt5x11extras5-dev
-* gettext
-* pkg-config *(optional)*
-
-Download the [latest stable release](https://github.com/n4n0GH/hello/releases) or clone this repository for bleeding edge builds:
-
-```
-git clone https://github.com/n4n0GH/hello
-```
-It's recommended to clone the repository to where you can leave the built directory, just in case you want to uninstall **hello**. However, if you accidentally removed the directory, please check below for manually uninstallation instructions.
-
-Change to `window-decoration` directory and create a new directory called `build`:
-
-```
-cd hello/window-decoration && mkdir build && cd build
-```
-
-To install, use `cmake`, `make` and `make install`:
-
-```
-cmake -DCMAKE_INSTALL_PREFIX=/usr ..
-make && sudo make install
-```
-
-It may be necessary to restart the KWin window manager after that, so either reboot your machine, or do it the cool way:
-
-```
-kwin_x11 --replace &
-```
-
-## Uninstalling
-
-In the build directory, run:
-
-```
-sudo make uninstall
-```
-
-If you removed the installation directory, you'll have to delete the following files and folders:
-
-```
-/usr/lib64/cmake/hello/HelloConfig.cmake
-/usr/lib64/cmake/hello/HelloConfigVersion.cmake
-/usr/lib64/qt/plugins/org.kde.kdecoration2/hellodecoration.so
-/usr/share/kservices5/hellodecorationconfig.desktop
-/usr/lib64/libhellocommon5.so.5.16.5
-/usr/lib64/libhellocommon5.so.5
-```
-
-## Contribution
-
-If you have any questions regarding **hello**, you are welcome to [open an issue](https://github.com/n4n0GH/hello/issues).
+After installing, select it in System Settings under *Colors & Themes > Window Decorations*. The pencil icon on the hello entry opens the settings page.
 
 ## FAQ
 
@@ -127,4 +51,4 @@ A: Find the `hello.json` file inside the `kdecoration` directory. [On line 12](h
 
 **Q: Does this work on Wayland?**
 
-A: Nyes. The theme will render with glitches and is not ready for Wayland yet. Maybe when Wayland works stable on my system I'll get around to fixing that.
+A: Yes. The Plasma 6 port was developed and tested on Wayland.

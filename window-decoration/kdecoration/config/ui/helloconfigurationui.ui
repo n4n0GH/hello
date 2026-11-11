@@ -311,7 +311,7 @@
                </widget>
               </item>
               <item row="3" column="2">
-               <widget class="QCheckBox" name="drawSizeGrip">
+               <widget class="QCheckBox" name="matchCornersEffect">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
                   <horstretch>2</horstretch>
@@ -319,10 +319,10 @@
                  </sizepolicy>
                 </property>
                 <property name="whatsThis">
-                 <string extracomment="This adds a easy to click handle to windows that opt to not use borders."/>
+                 <string>When the KDE-Rounded-Corners KWin effect is installed and enabled, use its corner radius instead of the one set below, so the titlebar, the shadow and the effect always line up.</string>
                 </property>
                 <property name="text">
-                 <string>Add handle to resize windows with no border</string>
+                 <string>Match radius of the Rounded Corners effect</string>
                 </property>
                </widget>
               </item>

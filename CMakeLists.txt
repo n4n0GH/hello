@@ -1,22 +1,31 @@
-cmake_minimum_required(VERSION 3.0)
-project(hello)
+cmake_minimum_required(VERSION 3.16)
+project(hello VERSION 6.0.0 LANGUAGES CXX)
 
-set(WITH_COLOR_SCHEME      yes CACHE BOOL "Build with color-scheme")
-set(WITH_KSTYLE            no  CACHE BOOL "Build with kstyle")
-set(WITH_KWIN_EFFECTS      yes CACHE BOOL "Build with kwin-effects")
-set(WITH_PLASMA_THEME      yes CACHE BOOL "Build with plasma theme")
-set(WITH_WINDOW_DECORATION yes CACHE BOOL "Build with window-decoration")
+set(QT_MIN_VERSION "6.6.0")
+set(KF6_MIN_VERSION "6.0.0")
+
+option(WITH_COLOR_SCHEME      "Install the color schemes"          ON)
+option(WITH_PLASMA_THEME      "Install the Plasma themes"          ON)
+option(WITH_WINDOW_DECORATION "Build the KWin window decoration"   ON)
+# The application style (kstyle/) was never finished and is still Qt5 code;
+# it is not part of the build. The old kwin-effects/ shader was dropped in
+# favour of KDE-Rounded-Corners, see README.md.
+
+find_package(ECM ${KF6_MIN_VERSION} REQUIRED NO_MODULE)
+set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+
+include(KDEInstallDirs6)
+include(KDECMakeSettings)
+include(FeatureSummary)
 
 if(WITH_COLOR_SCHEME)
   add_subdirectory(color-scheme)
-endif()
-
-if(WITH_KSTYLE)
-  add_subdirectory(kstyle)
-endif()
-
-if(WITH_KWIN_EFFECTS)
-  add_subdirectory(kwin-effects)
 endif()
 
 if(WITH_PLASMA_THEME)
@@ -26,3 +35,5 @@ endif()
 if(WITH_WINDOW_DECORATION)
   add_subdirectory(window-decoration)
 endif()
+
+feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

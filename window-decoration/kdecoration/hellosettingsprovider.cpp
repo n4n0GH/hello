@@ -22,9 +22,13 @@
 
 #include "helloexceptionlist.h"
 
-#include <KWindowInfo>
+#include <KDecoration3/DecoratedWindow>
 
-#include <QTextStream>
+#include <KConfigGroup>
+
+#include <QCoreApplication>
+#include <QFileInfo>
+#include <QRegularExpression>
 
 namespace Hello
 {
@@ -65,6 +69,36 @@ namespace Hello
         exceptions.readConfig( m_config );
         m_exceptions = exceptions.get();
 
+        readCornersEffect();
+
+    }
+
+    //__________________________________________________________________
+    void SettingsProvider::readCornersEffect()
+    {
+        m_effectRadius = -1;
+        m_effectInactiveRadius = -1;
+
+        // is the effect there at all?
+        static const QString pluginId = QStringLiteral( "kwin4_effect_shapecorners" );
+        bool installed = false;
+        const auto paths = QCoreApplication::libraryPaths();
+        for( const QString& path : paths )
+        {
+            if( QFileInfo::exists( path + QStringLiteral( "/kwin/effects/plugins/" ) + pluginId + QStringLiteral( ".so" ) ) )
+            { installed = true; break; }
+        }
+        if( !installed ) return;
+
+        // has it been turned off in the desktop effects settings?
+        auto kwinrc = KSharedConfig::openConfig( QStringLiteral( "kwinrc" ), KConfig::NoGlobals );
+        kwinrc->reparseConfiguration();
+        if( !kwinrc->group( QStringLiteral( "Plugins" ) ).readEntry( pluginId + QStringLiteral( "Enabled" ), true ) ) return;
+
+        // same keys and defaults as the effect itself
+        const KConfigGroup group = kwinrc->group( QStringLiteral( "Round-Corners" ) );
+        m_effectRadius = group.readEntry( "Size", 10 );
+        m_effectInactiveRadius = group.readEntry( "InactiveCornerRadius", 10 );
     }
 
     //__________________________________________________________________
@@ -72,12 +106,9 @@ namespace Hello
     {
 
         QString windowTitle;
-        QString className;
+        QString windowClass;
 
-        // get the client
-        auto client = decoration->client().data();
-
-        foreach( auto internalSettings, m_exceptions )
+        for( const auto& internalSettings : std::as_const( m_exceptions ) )
         {
 
             // discard disabled exceptions
@@ -94,31 +125,18 @@ namespace Hello
             switch( internalSettings->exceptionType() )
             {
                 case InternalSettings::ExceptionWindowTitle:
-                {
-                    value = windowTitle.isEmpty() ? (windowTitle = client->caption()):windowTitle;
-                    break;
-                }
+                value = windowTitle.isEmpty() ? ( windowTitle = decoration->window()->caption() ) : windowTitle;
+                break;
 
                 default:
                 case InternalSettings::ExceptionWindowClassName:
-                {
-                    if( className.isEmpty() )
-                    {
-                        // retrieve class name
-                        KWindowInfo info( client->windowId(), nullptr, NET::WM2WindowClass );
-                        QString window_className( QString::fromUtf8(info.windowClassName()) );
-                        QString window_class( QString::fromUtf8(info.windowClassClass()) );
-                        className = window_className + QStringLiteral(" ") + window_class;
-                    }
-
-                    value = className;
-                    break;
-                }
-
+                value = windowClass.isEmpty() ? ( windowClass = decoration->window()->windowClass() ) : windowClass;
+                break;
             }
 
             // check matching
-            if( QRegExp( internalSettings->exceptionPattern() ).indexIn( value ) >= 0 )
+            const QRegularExpression rx( internalSettings->exceptionPattern() );
+            if( rx.isValid() && rx.match( value ).hasMatch() )
             { return internalSettings; }
 
         }

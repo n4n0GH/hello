@@ -25,11 +25,6 @@
 
 #include "helloexceptiondialog.h"
 #include "hellodetectwidget.h"
-#include "config-hello.h"
-
-#if HELLO_HAVE_X11
-#include <QX11Info>
-#endif
 
 namespace Hello
 {
@@ -67,12 +62,6 @@ namespace Hello
 
         connect( m_ui.hideTitleBar, SIGNAL(clicked()), SLOT(updateChanged()) );
 
-        // hide detection dialog on non X11 platforms
-        #if HELLO_HAVE_X11
-        if( !QX11Info::isPlatformX11() ) m_ui.detectDialogButton->hide();
-        #else
-        m_ui.detectDialogButton->hide();
-        #endif
     }
 
     //___________________________________________
@@ -170,7 +159,7 @@ namespace Hello
             connect( m_detectDialog, SIGNAL(detectionDone(bool)), SLOT(readWindowProperties(bool)) );
         }
 
-        m_detectDialog->detect(0);
+        m_detectDialog->detect();
 
     }
 
@@ -181,22 +170,19 @@ namespace Hello
         if( valid )
         {
 
-            // type
-            m_ui.exceptionType->setCurrentIndex( m_detectDialog->exceptionType() );
+            // window info, as returned by KWin's interactive window picker
+            const QVariantMap properties = m_detectDialog->properties();
 
-            // window info
-            const KWindowInfo& info( m_detectDialog->windowInfo() );
-
-            switch( m_detectDialog->exceptionType() )
+            switch( m_ui.exceptionType->currentIndex() )
             {
 
                 default:
                 case InternalSettings::ExceptionWindowClassName:
-                m_ui.exceptionEditor->setText( QString::fromUtf8( info.windowClassClass() ) );
+                m_ui.exceptionEditor->setText( properties.value( QStringLiteral("resourceClass") ).toString() );
                 break;
 
                 case InternalSettings::ExceptionWindowTitle:
-                m_ui.exceptionEditor->setText( info.name() );
+                m_ui.exceptionEditor->setText( properties.value( QStringLiteral("caption") ).toString() );
                 break;
 
             }
