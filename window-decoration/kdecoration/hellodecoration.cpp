@@ -47,6 +47,7 @@
 #include <QTimer>
 #include <QDebug>
 
+#include <algorithm>
 #include <cmath>
 
 K_PLUGIN_FACTORY_WITH_JSON(
@@ -120,6 +121,30 @@ namespace
             ShadowParams(QPoint(0, 0), 64, 0.7),
             ShadowParams(QPoint(0, -24), 32, 0.1)),
     };
+
+    //* rounded rect with an own radius per corner, radii are clamped to fit the rect
+    QPainterPath roundedRectPath(const QRectF &rect, qreal topLeft, qreal topRight, qreal bottomRight, qreal bottomLeft)
+    {
+        const qreal maxRadius = std::min(rect.width(), rect.height())/2;
+        const auto fit = [maxRadius](qreal radius) { return std::clamp(radius, 0.0, std::max(maxRadius, 0.0)); };
+        topLeft = fit(topLeft);
+        topRight = fit(topRight);
+        bottomRight = fit(bottomRight);
+        bottomLeft = fit(bottomLeft);
+
+        QPainterPath path;
+        path.moveTo(rect.left() + topLeft, rect.top());
+        path.lineTo(rect.right() - topRight, rect.top());
+        if (topRight > 0) path.arcTo(QRectF(rect.right() - 2*topRight, rect.top(), 2*topRight, 2*topRight), 90, -90);
+        path.lineTo(rect.right(), rect.bottom() - bottomRight);
+        if (bottomRight > 0) path.arcTo(QRectF(rect.right() - 2*bottomRight, rect.bottom() - 2*bottomRight, 2*bottomRight, 2*bottomRight), 0, -90);
+        path.lineTo(rect.left() + bottomLeft, rect.bottom());
+        if (bottomLeft > 0) path.arcTo(QRectF(rect.left(), rect.bottom() - 2*bottomLeft, 2*bottomLeft, 2*bottomLeft), 270, -90);
+        path.lineTo(rect.left(), rect.top() + topLeft);
+        if (topLeft > 0) path.arcTo(QRectF(rect.left(), rect.top(), 2*topLeft, 2*topLeft), 180, -90);
+        path.closeSubpath();
+        return path;
+    }
 
     inline CompositeShadowParams lookupShadowParams(int size)
     {
@@ -641,11 +666,7 @@ namespace Hello
             // clip away the top part
             if( !hideTitleBar() ) painter->setClipRect(QRectF(0, borderTop(), size().width(), size().height() - borderTop()), Qt::IntersectClip);
 
-            if( s->isAlphaChannelSupported() ){
-                painter->drawRoundedRect(rect(), customRadius(), customRadius());
-            } else {
-                painter->drawRect( rect() );
-            } 
+            painter->drawPath( windowShape() );
             painter->restore();
         }
 
@@ -667,23 +688,37 @@ namespace Hello
         // draw highlight box
         // TODO: make this behave like the size grip which is drawn above any content inside the window frame
         if( drawHighlight() ){
-            const QRectF titleRect(QPointF(0, 0), QSizeF(size().width(), borderTop()));
             const QColor titleBarColor = (  this->titleBarColor() );
-            const QRectF windowRect( QPointF(0, 0), size() );
-            QLinearGradient gradient( 0, 0, 0, titleRect.height() );
-            gradient.setColorAt(0.0, titleBarColor.lighter(200));
-            gradient.setColorAt(0.25, titleBarColor);
-            auto g = QPen ( gradient, 1.0 );
             QColor sharpColor = titleBarColor.lighter(200);
             sharpColor.setAlpha(102);
-            painter->setBrush( Qt::NoBrush );
+
+            painter->save();
+            painter->setRenderHint( QPainter::Antialiasing );
+            painter->setPen( Qt::NoPen );
+
             // check if window has side borders or no borders at all and use a smooth gradient if no border to draw the highlight on is present
             if( hasNoSideBorders() || hasNoBorders() ){
-                painter->setPen( g );
+                QLinearGradient gradient( 0, 0, 0, borderTop() );
+                gradient.setColorAt(0.0, titleBarColor.lighter(200));
+                gradient.setColorAt(0.25, titleBarColor);
+                painter->setBrush( gradient );
             } else {
-                painter->setPen( sharpColor );
+                painter->setBrush( sharpColor );
             }
-            painter->drawRoundedRect(windowRect, customRadius(), customRadius());            
+
+            /*
+            the highlight is the 1px wide ring between the window outline and the same outline
+            moved inwards by 1px. Moving a rounded corner inwards by 1px takes 1px off its
+            radius, so the inner corners are concentric with the outer ones: the line keeps its
+            width all around and never reaches outside the window.
+            */
+            const qreal width = 1;
+            QPainterPath ring = windowShape();
+            ring.addPath( windowShape( width ) );
+            ring.setFillRule( Qt::OddEvenFill );
+            painter->drawPath( ring );
+
+            painter->restore();
         }
     }
 
@@ -733,28 +768,10 @@ namespace Hello
         }
 
         auto s = settings();
-        if( isMaximized() || !s->isAlphaChannelSupported() )
-        {
 
-            painter->drawRect(titleRect);
-
-        } else if( c->isShaded() ) {
-
-            painter->drawRoundedRect(titleRect, customRadius(), customRadius());
-
-        } else {
-
-            painter->setClipRect(titleRect, Qt::IntersectClip);
-
-            // the rect is made a little bit larger to be able to clip away the rounded corners at the bottom and sides
-            painter->drawRoundedRect(titleRect.adjusted(
-                isLeftEdge() ? -customRadius():0,
-                isTopEdge() ? -customRadius():0,
-                isRightEdge() ? customRadius():0,
-                customRadius()),
-                customRadius(), customRadius());
-
-        }
+        // the top part of the window outline: same corners as the background and the highlight
+        painter->setClipRect(titleRect, Qt::IntersectClip);
+        painter->drawPath(windowShape());
 
         const QColor outlineColor( this->outlineColor() );
         if( !c->isShaded() && outlineColor.isValid() )
@@ -820,6 +837,26 @@ namespace Hello
         }
 
         return m_internalSettings->borderRadiusSpin();
+    }
+
+    //________________________________________________________________
+    QPainterPath Decoration::windowShape( qreal inset ) const
+    {
+        /*
+        corners are round, except where they touch a screen edge the window is maximized or
+        tiled against, or when there is no alpha channel to show round corners with.
+        An inset outline is concentric with the outer one: each corner loses the inset from its radius.
+        */
+        qreal radius = 0;
+        if( settings()->isAlphaChannelSupported() && !isMaximized() ) radius = qMax( qreal( customRadius() ) - inset, 0.0 );
+
+        const bool top = !isTopEdge();
+        const bool bottom = !isBottomEdge();
+        return roundedRectPath( rect().adjusted( inset, inset, -inset, -inset ),
+            ( top && !isLeftEdge() ) ? radius : 0,
+            ( top && !isRightEdge() ) ? radius : 0,
+            ( bottom && !isRightEdge() ) ? radius : 0,
+            ( bottom && !isLeftEdge() ) ? radius : 0 );
     }
 
     //________________________________________________________________

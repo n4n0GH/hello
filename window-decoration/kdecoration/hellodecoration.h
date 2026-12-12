@@ -29,6 +29,7 @@
 #include <KDecoration3/DecoratedWindow>
 #include <KDecoration3/DecorationSettings>
 
+#include <QPainterPath>
 #include <QPalette>
 #include <QPropertyAnimation>
 #include <QVariant>
@@ -83,6 +84,10 @@ namespace Hello
 
         // title bar height
         int customTitleBarHeight() const;
+
+        //* outline of the whole window, with the corners rounded where they should be.
+        //* With an inset, the same outline moved inwards, with concentric corners
+        QPainterPath windowShape( qreal inset = 0 ) const;
 
         //*@name active state change animation
         //@{
