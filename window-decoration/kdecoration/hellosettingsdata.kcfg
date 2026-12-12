@@ -175,6 +175,11 @@
       <default>231, 232, 235</default>
     </entry>
     
+    <!-- take the titlebar color from the window contents right below the titlebar (needs the hellotitlebarcolor KWin effect) -->
+    <entry name="TitleBarColorFromWindow" type = "Bool">
+      <default>false</default>
+    </entry>
+
     <entry name="DrawHighlight" type = "Bool">
       <default>false</default>
     </entry>

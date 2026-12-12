@@ -1,0 +1,82 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#pragma once
+
+#include <effect/effect.h>
+
+#include <QColor>
+#include <QElapsedTimer>
+#include <QHash>
+
+class QTimer;
+
+namespace KWin
+{
+    class EffectWindow;
+}
+
+namespace Hello
+{
+
+    /*
+    Samples the window contents a few pixels below the titlebar and hands the color to
+    the hello decoration, which may use it as titlebar color.
+
+    The decoration and the effect only talk through Qt's meta object system, so neither
+    links against the other:
+      - Hello::Decoration::wantsSampledTitleBarColor() -> bool
+      - Hello::Decoration::setSampledTitleBarColor(QColor)
+      - Hello::Decoration::sampledTitleBarColorRequested() signal, to sample again
+
+    Sampling renders a single pixel of the window into a tiny offscreen texture and
+    reads it back. It happens when the window is added, before its first frame is painted,
+    and once more when the window has settled (or after the decoration asked for it),
+    never while painting the screen.
+    */
+    class TitleBarColorEffect : public KWin::Effect
+    {
+        Q_OBJECT
+
+        public:
+        TitleBarColorEffect();
+        ~TitleBarColorEffect() override;
+
+        static bool supported();
+
+        private Q_SLOTS:
+        void slotWindowAdded( KWin::EffectWindow *window );
+        void slotWindowDecorationChanged( KWin::EffectWindow *window );
+        void slotWindowDamaged( KWin::EffectWindow *window );
+        void slotWindowGone( KWin::EffectWindow *window );
+        void slotDecorationRequestedSample();
+
+        private:
+
+        //* connect to the decoration of the window, and sample it if it wants that
+        void track( KWin::EffectWindow *window );
+
+        //* sample once the window contents have settled
+        void scheduleSample( KWin::EffectWindow *window );
+        void sample( KWin::EffectWindow *window );
+
+        //* hand the color to the decoration
+        void deliver( KWin::EffectWindow *window, const QColor &color );
+        void cancel( KWin::EffectWindow *window );
+
+        //* read the color of the window contents below the titlebar, invalid if there is nothing yet
+        QColor readColor( KWin::EffectWindow *window ) const;
+
+        struct Pending
+        {
+            QTimer *timer = nullptr;
+            QElapsedTimer age;
+            int attempts = 0;
+        };
+
+        QHash<KWin::EffectWindow*, Pending> m_pending;
+
+    };
+
+}

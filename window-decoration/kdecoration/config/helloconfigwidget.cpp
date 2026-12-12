@@ -27,10 +27,13 @@
 #include "helloexceptionlist.h"
 #include "hellosettings.h"
 
+#include <KConfigGroup>
 #include <KLocalizedString>
 
+#include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QFileInfo>
 // TODO: clean up the connectors and group them like they appear within the UI
 namespace Hello
 {
@@ -57,6 +60,12 @@ namespace Hello
         connect( m_ui.customColorSelect, SIGNAL(changed(QColor)), SLOT(updateChanged()) );
         connect( m_ui.drawHighlight, SIGNAL(clicked()), SLOT(updateChanged()) );
         connect( m_ui.drawTitleHighlight, SIGNAL(clicked()), SLOT(updateChanged()) );
+        connect( m_ui.titleBarColorFromWindow, SIGNAL(clicked()), SLOT(updateChanged()) );
+
+        // matching the window contents is done by a KWin effect that may not have been built
+        const bool hasEffect = titleBarColorEffectInstalled();
+        m_ui.titleBarColorFromWindow->setEnabled( hasEffect );
+        m_ui.titleBarColorFromWindowNote->setVisible( !hasEffect );
 
         // titlebar settings
         connect( m_ui.titleBarHeightSpin, SIGNAL(valueChanged(int)), SLOT(updateChanged()) );
@@ -119,6 +128,7 @@ namespace Hello
         m_ui.customColorSelect->setColor( m_internalSettings->customColorSelect() );
         m_ui.drawHighlight->setChecked( m_internalSettings->drawHighlight() );
         m_ui.drawTitleHighlight->setChecked( m_internalSettings->drawTitleHighlight() );
+        m_ui.titleBarColorFromWindow->setChecked( m_internalSettings->titleBarColorFromWindow() );
         m_ui.buttonSizeSpin->setValue( qreal(m_internalSettings->buttonSizeSpin()) );
         m_ui.buttonSpacingSpin->setValue( qreal(m_internalSettings->buttonSpacingSpin()) );
         m_ui.buttonMarginSpin->setValue( qreal(m_internalSettings->buttonMarginSpin()) );
@@ -177,6 +187,7 @@ namespace Hello
         m_internalSettings->setCustomColorSelect( m_ui.customColorSelect->color() );
         m_internalSettings->setDrawHighlight( m_ui.drawHighlight->isChecked() );
         m_internalSettings->setDrawTitleHighlight( m_ui.drawTitleHighlight->isChecked() );
+        m_internalSettings->setTitleBarColorFromWindow( m_ui.titleBarColorFromWindow->isChecked() );
         m_internalSettings->setButtonSizeSpin( qreal(m_ui.buttonSizeSpin->value()) );
         m_internalSettings->setButtonSpacingSpin( qreal(m_ui.buttonSpacingSpin->value()) );
         m_internalSettings->setButtonMarginSpin( qreal(m_ui.buttonMarginSpin->value()) );
@@ -219,12 +230,46 @@ namespace Hello
             QDBusConnection::sessionBus().send(message);
         }
 
+        // the titlebar color effect does the sampling: make sure KWin runs it
+        if( m_internalSettings->titleBarColorFromWindow() ) enableTitleBarColorEffect();
+
         // needed for hello style to reload shadows
         {
             QDBusMessage message( QDBusMessage::createSignal( QStringLiteral("/HelloDecoration"), QStringLiteral("org.kde.Hello.Style"), QStringLiteral("reparseConfiguration") ) );
             QDBusConnection::sessionBus().send(message);
         }
 
+    }
+
+    //_________________________________________________________
+    bool ConfigWidget::titleBarColorEffectInstalled()
+    {
+        const auto paths = QCoreApplication::libraryPaths();
+        for( const QString& path : paths )
+        {
+            if( QFileInfo::exists( path + QStringLiteral( "/kwin/effects/plugins/" ) + titleBarColorEffectId() + QStringLiteral( ".so" ) ) )
+            { return true; }
+        }
+        return false;
+    }
+
+    //_________________________________________________________
+    void ConfigWidget::enableTitleBarColorEffect()
+    {
+        // it is on by default, but may have been turned off in the desktop effects settings
+        auto kwinrc = KSharedConfig::openConfig( QStringLiteral( "kwinrc" ), KConfig::NoGlobals );
+        KConfigGroup plugins = kwinrc->group( QStringLiteral( "Plugins" ) );
+        const QString key = titleBarColorEffectId() + QStringLiteral( "Enabled" );
+        if( plugins.hasKey( key ) && !plugins.readEntry( key, true ) )
+        {
+            plugins.writeEntry( key, true );
+            kwinrc->sync();
+        }
+
+        // loading an effect that is loaded already does nothing
+        QDBusMessage message = QDBusMessage::createMethodCall( QStringLiteral( "org.kde.KWin" ), QStringLiteral( "/Effects" ), QStringLiteral( "org.kde.kwin.Effects" ), QStringLiteral( "loadEffect" ) );
+        message << titleBarColorEffectId();
+        QDBusConnection::sessionBus().send( message );
     }
 
     //_________________________________________________________
@@ -248,6 +293,7 @@ namespace Hello
         m_ui.customColorSelect->setColor( m_internalSettings->customColorSelect() );
         m_ui.drawHighlight->setChecked( m_internalSettings->drawHighlight() );
         m_ui.drawTitleHighlight->setChecked( m_internalSettings->drawTitleHighlight() );
+        m_ui.titleBarColorFromWindow->setChecked( m_internalSettings->titleBarColorFromWindow() );
         m_ui.buttonSizeSpin->setValue( qreal(m_internalSettings->buttonSizeSpin()) );
         m_ui.buttonSpacingSpin->setValue( qreal(m_internalSettings->buttonSpacingSpin()) );
         m_ui.buttonMarginSpin->setValue( qreal(m_internalSettings->buttonMarginSpin()) );
@@ -296,6 +342,7 @@ namespace Hello
         else if( m_ui.customColorSelect->color() != m_internalSettings->customColorSelect() ) modified = true;
         else if( m_ui.drawHighlight->isChecked() != m_internalSettings->drawHighlight() ) modified = true;
         else if( m_ui.drawTitleHighlight->isChecked() != m_internalSettings->drawTitleHighlight() ) modified = true;
+        else if( m_ui.titleBarColorFromWindow->isChecked() != m_internalSettings->titleBarColorFromWindow() ) modified = true;
         else if( qreal(m_ui.buttonSizeSpin->value() ) != m_internalSettings->buttonSizeSpin() ) modified = true;
         else if( qreal(m_ui.buttonSpacingSpin->value() ) != m_internalSettings->buttonSpacingSpin() ) modified = true;
         else if( qreal(m_ui.buttonMarginSpin->value() ) != m_internalSettings->buttonMarginSpin() ) modified = true;

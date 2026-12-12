@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Category": "Appearance",
+        "Description": "Lets the hello window decoration color the titlebar like the top of the window contents. Turn it on in the hello decoration settings, under Effects > Titlebar Color.",
+        "EnabledByDefault": true,
+        "License": "GPL",
+        "Name": "hello Titlebar Color"
+    }
+}

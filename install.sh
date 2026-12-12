@@ -99,6 +99,9 @@ if [ -n "$APPLY" ]; then
 fi
 
 kwin_call /KWin reconfigure
+# titlebar color effect of the decoration, reloaded to pick up a rebuilt version
+kwin_call /Effects unloadEffect hellotitlebarcolor
+kwin_call /Effects loadEffect hellotitlebarcolor
 if [ "$WITH_CORNERS" = 1 ] && [ -f "$CORNERS_DIR/CMakeLists.txt" ]; then
     kwin_call /Effects unloadEffect kwin4_effect_shapecorners
     kwin_call /Effects loadEffect kwin4_effect_shapecorners

@@ -191,6 +191,11 @@ namespace Hello
         {
             return m_internalSettings->customColorSelectEx();
         }
+        // if the color was taken from the window contents
+        else if ( useSampledTitleBarColor() )
+        {
+            return m_sampledTitleBarColor;
+        }
         // if users want to specify their own color values
         else if ( m_internalSettings->customColorBox() )
         {
@@ -238,7 +243,7 @@ namespace Hello
         auto c = window();
         if( m_animation->state() == QPropertyAnimation::Running )
         {
-            if ( m_internalSettings->matchTitleBarColor() || customColorBoxEx() ){
+            if ( m_internalSettings->matchTitleBarColor() || customColorBoxEx() || useSampledTitleBarColor() ){
                 return KColorUtils::mix(
                     forceBrightFonts() ? color.lighter(140) : y > 128 ? newFont.lighter(140) : color.lighter(140),
                     newFont,
@@ -250,7 +255,7 @@ namespace Hello
                     m_opacity );
             }
         } else {
-            if ( m_internalSettings->matchTitleBarColor() || customColorBoxEx() ){
+            if ( m_internalSettings->matchTitleBarColor() || customColorBoxEx() || useSampledTitleBarColor() ){
                 return c->isActive() ? newFont : forceBrightFonts() ? color.lighter(140) : y > 128 ? newFont.lighter(140) : color.lighter(140);
             } else {
                 return  c->color( c->isActive() ? ColorGroup::Active : ColorGroup::Inactive, ColorRole::Foreground );
@@ -259,6 +264,26 @@ namespace Hello
         }
 
     }
+
+    //________________________________________________________________
+    bool Decoration::wantsSampledTitleBarColor() const
+    {
+        // a per window color always wins, and there is nothing to color without a titlebar
+        return m_internalSettings && m_internalSettings->titleBarColorFromWindow()
+            && !m_internalSettings->hideTitleBar() && !customColorBoxEx();
+    }
+
+    //________________________________________________________________
+    void Decoration::setSampledTitleBarColor( const QColor &color )
+    {
+        if( m_sampledTitleBarColor == color ) return;
+        m_sampledTitleBarColor = color;
+        if( useSampledTitleBarColor() ) update();
+    }
+
+    //________________________________________________________________
+    bool Decoration::useSampledTitleBarColor() const
+    { return m_sampledTitleBarColor.isValid() && wantsSampledTitleBarColor(); }
 
     //________________________________________________________________
     bool Decoration::init()
@@ -319,6 +344,14 @@ namespace Hello
         // the corner radius may differ between active and inactive windows when it follows the rounded corners effect
         connect(c, &KDecoration3::DecoratedWindow::activeChanged, this, &Decoration::recalculateBorders);
         connect(c, &KDecoration3::DecoratedWindow::paletteChanged, this, &Decoration::createShadow);
+
+        // a new color scheme usually changes the window contents too
+        connect(c, &KDecoration3::DecoratedWindow::paletteChanged, this,
+            [this]()
+            {
+                if( wantsSampledTitleBarColor() ) Q_EMIT sampledTitleBarColorRequested();
+            }
+        );
 
         // keep titlebar and buttons in sync with the borders
         connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTitleBar);
@@ -434,6 +467,12 @@ namespace Hello
 
         // shadow
         createShadow();
+
+        // titlebar color taken from the window contents: sample again, the settings
+        // that decide which part of the window is below the titlebar may have changed
+        if( wantsSampledTitleBarColor() ) Q_EMIT sampledTitleBarColorRequested();
+        else m_sampledTitleBarColor = QColor();
+        update();
 
     }
 

@@ -1197,6 +1197,60 @@
         </widget>
        </item>
        <item>
+        <widget class="QGroupBox" name="titleBarColorBox">
+         <property name="title">
+          <string>Titlebar Color</string>
+         </property>
+         <layout class="QGridLayout" name="gridLayoutTitleBarColor">
+          <item row="0" column="0">
+           <widget class="QLabel" name="labelTitleBarColorFromWindow">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+              <horstretch>1</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="text">
+             <string/>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QCheckBox" name="titleBarColorFromWindow">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
+              <horstretch>2</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="toolTip">
+             <string>When a window opens, color its titlebar like the window contents right below the titlebar, so the titlebar blends into toolbars and headers without a window specific override. Window specific colors still take precedence.</string>
+            </property>
+            <property name="text">
+             <string>Match the color of the window contents</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QLabel" name="titleBarColorFromWindowNote">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Minimum" vsizetype="Preferred">
+              <horstretch>2</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="text">
+             <string>Needs the &quot;hello Titlebar Color&quot; KWin effect, which was not installed. Rebuild hello with the KWin development files present.</string>
+            </property>
+            <property name="wordWrap">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
         <spacer name="verticalSpacer_2">
          <property name="orientation">
           <enum>Qt::Vertical</enum>

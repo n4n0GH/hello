@@ -12,3 +12,12 @@ include(GenerateExportHeader)
 
 add_subdirectory(libhellocommon)
 add_subdirectory(kdecoration)
+
+# optional: lets the decoration take the titlebar color from the window contents
+find_package(KWin CONFIG)
+set_package_properties(KWin PROPERTIES
+    TYPE OPTIONAL
+    PURPOSE "KWin effect behind the \"Titlebar Color\" setting (match the window contents)")
+if(KWin_FOUND)
+    add_subdirectory(kwin-effect)
+endif()

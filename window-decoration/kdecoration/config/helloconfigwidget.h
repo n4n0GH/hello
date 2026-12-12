@@ -74,6 +74,17 @@ namespace Hello
 
         private:
 
+        //*@name the KWin effect that takes the titlebar color from the window contents
+        //@{
+        static QString titleBarColorEffectId()
+        { return QStringLiteral( "hellotitlebarcolor" ); }
+
+        static bool titleBarColorEffectInstalled();
+
+        //* turn the effect on in KWin, in case it was turned off
+        static void enableTitleBarColorEffect();
+        //@}
+
         //* ui
         Ui_HelloConfigurationUI m_ui;
 

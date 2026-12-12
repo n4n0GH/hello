@@ -101,6 +101,14 @@ namespace Hello
         QColor customTitleBarColor() const;
         //@}
 
+        //*@name titlebar color taken from the window contents
+        //* the hellotitlebarcolor KWin effect samples the window and calls these,
+        //* through the meta object system: keep the names in sync with kwin-effect/
+        //@{
+        Q_INVOKABLE bool wantsSampledTitleBarColor() const;
+        Q_INVOKABLE void setSampledTitleBarColor( const QColor &color );
+        //@}
+
         //*@name maximization modes
         //@{
         inline bool isMaximized() const;
@@ -133,6 +141,9 @@ namespace Hello
         Q_SIGNALS:
         void buttonHoveredChanged  ();
 
+        //* asks the hellotitlebarcolor KWin effect to sample the window contents again
+        void sampledTitleBarColorRequested();
+
         public Q_SLOTS:
         void setButtonHovered ( bool value);
 
@@ -160,6 +171,9 @@ namespace Hello
         void paintTitleBar(QPainter *painter, const QRectF &repaintRegion);
         void createShadow();
 
+        //* whether the titlebar is painted with the color sampled from the window contents
+        bool useSampledTitleBarColor() const;
+
         //*@name border size
         //@{
         int borderSize(bool bottom = false) const;
@@ -177,6 +191,9 @@ namespace Hello
 
         //* active state change opacity
         qreal m_opacity = 0;
+
+        //* color of the window contents below the titlebar, invalid until sampled
+        QColor m_sampledTitleBarColor;
 
     };
 

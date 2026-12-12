@@ -28,6 +28,12 @@ hello. is meant to be used together with [KDE-Rounded-Corners](https://github.co
 
 Because the effect is built against KWin's private API it has to be rebuilt after every KWin update. `./install.sh` does that for you.
 
+### Titlebar color from the window contents
+
+Under *Effects > Titlebar Color* the decoration settings offer "Match the color of the window contents": when a window opens, its titlebar takes the color of the window right below it (20 px from the left edge, 2 px below the titlebar), so it blends into toolbars and headers without a window specific override. A window specific custom color still wins. A decoration cannot see the window contents, so the sampling is done by a small KWin effect that comes with hello. (*hello Titlebar Color*, on by default and idle unless the setting is ticked). It reads a single pixel on the GPU as soon as the window appears, before its first frame is shown, once more after the window has finished drawing, and again when the color scheme or the decoration settings change, never while painting.
+
+The effect is only built when the KWin development files are installed, and like KDE-Rounded-Corners it uses KWin's private API, so it has to be rebuilt after every KWin update. `./install.sh` does that too.
+
 ## Installation
 
 ### Build Dependencies
@@ -35,10 +41,12 @@ Because the effect is built against KWin's private API it has to be rebuilt afte
 #### openSUSE Tumbleweed
 ```
 sudo zypper install cmake gcc-c++ kf6-extra-cmake-modules qt6-base-devel kdecoration6-devel kf6-kconfig-devel kf6-kcoreaddons-devel kf6-kguiaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kwidgetsaddons-devel
+# optional, for "Titlebar Color: match the window contents"
+sudo zypper install kwin6-devel
 ```
 
 #### Everything else
-You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. If you figure out the package names for your distribution, please open a pull request.
+You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional, they are needed for matching the titlebar color to the window contents. If you figure out the package names for your distribution, please open a pull request.
 
 ### Install script
 
