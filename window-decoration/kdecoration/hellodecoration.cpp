@@ -829,12 +829,13 @@ namespace Hello
     //________________________________________________________________
     int Decoration::customRadius() const
     {
-        if( m_internalSettings->matchCornersEffect() )
-        {
-            // -1 when the effect is not installed or was turned off
-            const int effectRadius = SettingsProvider::self()->cornersEffectRadius( window()->isActive() );
-            if( effectRadius >= 0 ) return effectRadius;
-        }
+        /*
+        while the KDE-Rounded-Corners effect shapes the window, its corners are what shows: a
+        smaller radius here would be cut to the effect's anyway, a larger one would leave a gap
+        between the titlebar and the effect's outline. So always follow it then.
+        */
+        if( SettingsProvider::self()->cornersEffectShapes( this ) )
+        { return SettingsProvider::self()->cornersEffectRadius( window()->isActive() ); }
 
         return m_internalSettings->borderRadiusSpin();
     }
@@ -959,13 +960,21 @@ namespace Hello
         const int y = 0.2126*windowColor.red() + 0.7152*windowColor.green() + 0.0722*windowColor.blue();
         const bool dark = y < 180;
 
-        const QString key = QStringLiteral( "%1|%2|%3|%4|%5|%6" )
+        /*
+        the KDE-Rounded-Corners effect repaints the window corners, the shadow right around them
+        included: an outline drawn here would be cut off at every corner. When it shapes this
+        window, leave the outline to the effect (its "outer outline" follows its own corners).
+        */
+        const bool drawOutline = !SettingsProvider::self()->cornersEffectShapes( this );
+
+        const QString key = QStringLiteral( "%1|%2|%3|%4|%5|%6|%7" )
             .arg( shadowSizeEnum )
             .arg( shadowColor.rgba() )
             .arg( radius )
             .arg( qRound( strength*1000 ) )
             .arg( dark )
-            .arg( c->isShaded() ? qRound( borderTop() ) : -1 );
+            .arg( c->isShaded() ? qRound( borderTop() ) : -1 )
+            .arg( drawOutline );
 
         auto& shadow = g_shadowCache[key];
         if( !shadow )
@@ -1015,6 +1024,10 @@ namespace Hello
                 ),
                 QSize(boxRect.width() + (outerRect.left() + Metrics::Shadow_Overlap + params.offset.x())*2, qRound( borderTop() )));
 
+            // the window, in shadow texture coordinates
+            const QRectF windowRect( c->isShaded() ? titleRect : innerRect );
+            const QPainterPath windowPath = roundedRectPath( windowRect, radius, radius, radius, radius );
+
             painter.setPen(Qt::NoPen);
             painter.setBrush(Qt::black);
             if( dark ){
@@ -1022,24 +1035,32 @@ namespace Hello
             } else {
                 painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
             }
-            painter.drawRoundedRect(
-                c->isShaded() ? titleRect : innerRect,
-                radius + 0.5,
-                radius + 0.5);
+            painter.drawPath( windowPath );
 
-            // Draw outline
-            if( dark ){
-                painter.setPen(shadowColor);
-                painter.setCompositionMode(QPainter::CompositionMode_Darken);
-            } else {
-                painter.setPen(withOpacity(shadowColor, 0.6 * strength));
-                painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+            /*
+            Draw outline: the 1px wide ring right outside the window, between the window outline
+            and the same outline moved outwards by 1px. Moving a rounded corner outwards by 1px adds
+            1px to its radius, so the ring is concentric with the window corners and hugs them,
+            instead of a line centred on the window edge that sticks out at the corners.
+            */
+            if( drawOutline )
+            {
+                const qreal outlineWidth = 1;
+                QPainterPath outline = roundedRectPath(
+                    windowRect.adjusted( -outlineWidth, -outlineWidth, outlineWidth, outlineWidth ),
+                    radius + outlineWidth, radius + outlineWidth, radius + outlineWidth, radius + outlineWidth );
+                outline.addPath( windowPath );
+                outline.setFillRule( Qt::OddEvenFill );
+
+                if( dark ){
+                    painter.setBrush(shadowColor);
+                    painter.setCompositionMode(QPainter::CompositionMode_Darken);
+                } else {
+                    painter.setBrush(withOpacity(shadowColor, 0.6 * strength));
+                    painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+                }
+                painter.drawPath( outline );
             }
-            painter.setBrush(Qt::NoBrush);
-            painter.drawRoundedRect(
-                c->isShaded() ? titleRect : innerRect,
-                qMax( 0.0, radius - 0.5 ),
-                qMax( 0.0, radius - 0.5 ));
 
             painter.end();
 

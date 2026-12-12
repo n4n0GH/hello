@@ -27,6 +27,7 @@
 #include <KSharedConfig>
 
 #include <QObject>
+#include <QStringList>
 
 namespace Hello
 {
@@ -54,6 +55,12 @@ namespace Hello
         int cornersEffectRadius( bool active ) const
         { return active ? m_effectRadius : m_effectInactiveRadius; }
 
+        /**
+        whether the rounded corners effect reshapes this window: it is running and the window
+        is not in its exclusion list. The effect then repaints the window corners, shadow included
+        */
+        bool cornersEffectShapes( const Decoration * ) const;
+
         public Q_SLOTS:
 
         //* reconfigure
@@ -66,6 +73,7 @@ namespace Hello
 
         int m_effectRadius = -1;
         int m_effectInactiveRadius = -1;
+        QStringList m_effectExclusions;
 
         //* contructor
         SettingsProvider();

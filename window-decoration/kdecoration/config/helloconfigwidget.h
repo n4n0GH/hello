@@ -85,6 +85,9 @@ namespace Hello
         static void enableTitleBarColorEffect();
         //@}
 
+        //* whether the KDE-Rounded-Corners effect is installed and turned on
+        static bool cornersEffectEnabled();
+
         //* ui
         Ui_HelloConfigurationUI m_ui;
 

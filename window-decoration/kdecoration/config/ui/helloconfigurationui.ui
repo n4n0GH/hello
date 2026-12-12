@@ -311,18 +311,18 @@
                </widget>
               </item>
               <item row="3" column="2">
-               <widget class="QCheckBox" name="matchCornersEffect">
+               <widget class="QLabel" name="cornersEffectNote">
                 <property name="sizePolicy">
-                 <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
+                 <sizepolicy hsizetype="Minimum" vsizetype="Preferred">
                   <horstretch>2</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
-                <property name="whatsThis">
-                 <string>When the KDE-Rounded-Corners KWin effect is installed and enabled, use its corner radius instead of the one set below, so the titlebar, the shadow and the effect always line up.</string>
-                </property>
                 <property name="text">
-                 <string>Match radius of the Rounded Corners effect</string>
+                 <string>The Rounded Corners effect is on: windows use its corner radius, set in its settings. The border radius here only applies to windows the effect leaves out.</string>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
                 </property>
                </widget>
               </item>

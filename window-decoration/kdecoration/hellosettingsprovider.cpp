@@ -78,6 +78,7 @@ namespace Hello
     {
         m_effectRadius = -1;
         m_effectInactiveRadius = -1;
+        m_effectExclusions.clear();
 
         // is the effect there at all?
         static const QString pluginId = QStringLiteral( "kwin4_effect_shapecorners" );
@@ -99,6 +100,21 @@ namespace Hello
         const KConfigGroup group = kwinrc->group( QStringLiteral( "Round-Corners" ) );
         m_effectRadius = group.readEntry( "Size", 10 );
         m_effectInactiveRadius = group.readEntry( "InactiveCornerRadius", 10 );
+        m_effectExclusions = group.readEntry( "Exclusions", QStringList() );
+    }
+
+    //__________________________________________________________________
+    bool SettingsProvider::cornersEffectShapes( const Decoration *decoration ) const
+    {
+        if( m_effectRadius < 0 ) return false;
+
+        // the effect skips windows whose class contains one of its exclusions
+        const QString windowClass = decoration->window()->windowClass();
+        for( const QString& exclusion : m_effectExclusions )
+        {
+            if( !exclusion.isEmpty() && windowClass.contains( exclusion, Qt::CaseInsensitive ) ) return false;
+        }
+        return true;
     }
 
     //__________________________________________________________________

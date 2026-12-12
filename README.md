@@ -24,7 +24,7 @@ The `plasma6` branch brings hello. back to life on current systems (developed ag
 
 ### Rounded corners
 
-hello. is meant to be used together with [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners). With "Match radius of the Rounded Corners effect" ticked in the decoration settings (the default), the decoration reads the corner radius from that effect's settings, so titlebar, shadow and effect always line up and there is only one place to change the radius. If the effect is not installed or disabled, the decoration's own "Border radius" setting is used.
+hello. is meant to be used together with [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners). While the effect is on, the decoration reads the corner radius from that effect's settings, so titlebar, shadow and effect always line up and there is only one place to change the radius. The effect also draws the outline around those windows (its "Outer outline" settings), since it repaints the window corners, shadow included. The decoration's own "Border radius" setting and outline are used when the effect is not installed or disabled, and for the windows on its exclusion list.
 
 Because the effect is built against KWin's private API it has to be rebuilt after every KWin update. `./install.sh` does that for you.
 

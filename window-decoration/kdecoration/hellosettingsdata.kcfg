@@ -109,11 +109,6 @@
         <default>true</default>
     </entry>
 
-    <!-- follow the corner radius of the KDE-Rounded-Corners (ShapeCorners) KWin effect -->
-    <entry name="MatchCornersEffect" type = "Bool">
-      <default>true</default>
-    </entry>
-
     <!-- animations -->
     <entry name="AnimationsEnabled" type = "Bool">
        <default>true</default>

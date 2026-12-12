@@ -52,7 +52,6 @@ namespace Hello
         connect( m_ui.titleAlignment, SIGNAL(currentIndexChanged(int)), SLOT(updateChanged()) );
         // connect( m_ui.outlineCloseButton, SIGNAL(clicked()), SLOT(updateChanged()) );
         connect( m_ui.drawBorderOnMaximizedWindows, SIGNAL(clicked()), SLOT(updateChanged()) );
-        connect( m_ui.matchCornersEffect, SIGNAL(clicked()), SLOT(updateChanged()) );
         connect( m_ui.drawBackgroundGradient, SIGNAL(clicked()), SLOT(updateChanged()) );
         connect( m_ui.drawTitleBarSeparator, SIGNAL(clicked()), SLOT(updateChanged()) );
         connect( m_ui.matchTitleBarColor, SIGNAL(currentIndexChanged(int)), SLOT( updateChanged()) );
@@ -66,6 +65,9 @@ namespace Hello
         const bool hasEffect = titleBarColorEffectInstalled();
         m_ui.titleBarColorFromWindow->setEnabled( hasEffect );
         m_ui.titleBarColorFromWindowNote->setVisible( !hasEffect );
+
+        // the rounded corners effect decides the corner radius of the windows it shapes
+        m_ui.cornersEffectNote->setVisible( cornersEffectEnabled() );
 
         // titlebar settings
         connect( m_ui.titleBarHeightSpin, SIGNAL(valueChanged(int)), SLOT(updateChanged()) );
@@ -118,7 +120,6 @@ namespace Hello
         m_ui.titleAlignment->setCurrentIndex( m_internalSettings->titleAlignment() );
         m_ui.drawBorderOnMaximizedWindows->setChecked( m_internalSettings->drawBorderOnMaximizedWindows() );
         // m_ui.outlineCloseButton->setChecked( m_internalSettings->outlineCloseButton() );
-        m_ui.matchCornersEffect->setChecked( m_internalSettings->matchCornersEffect() );
         m_ui.drawBackgroundGradient->setChecked( m_internalSettings->drawBackgroundGradient() );
         m_ui.animationsEnabled->setChecked( m_internalSettings->animationsEnabled() );
         m_ui.animationsDuration->setValue( m_internalSettings->animationsDuration() );
@@ -177,7 +178,6 @@ namespace Hello
         m_internalSettings->setTitleAlignment( m_ui.titleAlignment->currentIndex() );
         // m_internalSettings->setOutlineCloseButton( m_ui.outlineCloseButton->isChecked() );
         m_internalSettings->setDrawBorderOnMaximizedWindows( m_ui.drawBorderOnMaximizedWindows->isChecked() );
-        m_internalSettings->setMatchCornersEffect( m_ui.matchCornersEffect->isChecked() );
         m_internalSettings->setDrawBackgroundGradient( m_ui.drawBackgroundGradient->isChecked() );
         m_internalSettings->setAnimationsEnabled( m_ui.animationsEnabled->isChecked() );
         m_internalSettings->setAnimationsDuration( m_ui.animationsDuration->value() );
@@ -254,6 +254,24 @@ namespace Hello
     }
 
     //_________________________________________________________
+    bool ConfigWidget::cornersEffectEnabled()
+    {
+        // same check as the decoration does, see SettingsProvider::readCornersEffect()
+        static const QString pluginId = QStringLiteral( "kwin4_effect_shapecorners" );
+        bool installed = false;
+        const auto paths = QCoreApplication::libraryPaths();
+        for( const QString& path : paths )
+        {
+            if( QFileInfo::exists( path + QStringLiteral( "/kwin/effects/plugins/" ) + pluginId + QStringLiteral( ".so" ) ) )
+            { installed = true; break; }
+        }
+        if( !installed ) return false;
+
+        auto kwinrc = KSharedConfig::openConfig( QStringLiteral( "kwinrc" ), KConfig::NoGlobals );
+        return kwinrc->group( QStringLiteral( "Plugins" ) ).readEntry( pluginId + QStringLiteral( "Enabled" ), true );
+    }
+
+    //_________________________________________________________
     void ConfigWidget::enableTitleBarColorEffect()
     {
         // it is on by default, but may have been turned off in the desktop effects settings
@@ -283,7 +301,6 @@ namespace Hello
         // assign to ui
         m_ui.titleAlignment->setCurrentIndex( m_internalSettings->titleAlignment() );
         m_ui.drawBorderOnMaximizedWindows->setChecked( m_internalSettings->drawBorderOnMaximizedWindows() );
-        m_ui.matchCornersEffect->setChecked( m_internalSettings->matchCornersEffect() );
         m_ui.drawBackgroundGradient->setChecked( m_internalSettings->drawBackgroundGradient() );
         m_ui.animationsEnabled->setChecked( m_internalSettings->animationsEnabled() );
         m_ui.animationsDuration->setValue( m_internalSettings->animationsDuration() );
@@ -335,7 +352,6 @@ namespace Hello
         if( m_ui.titleAlignment->currentIndex() != m_internalSettings->titleAlignment() ) modified = true;
         // else if( m_ui.outlineCloseButton->isChecked() != m_internalSettings->outlineCloseButton() ) modified = true;
         else if( m_ui.drawBorderOnMaximizedWindows->isChecked() !=  m_internalSettings->drawBorderOnMaximizedWindows() ) modified = true;
-        else if( m_ui.matchCornersEffect->isChecked() !=  m_internalSettings->matchCornersEffect() ) modified = true;
         else if( m_ui.drawBackgroundGradient->isChecked() !=  m_internalSettings->drawBackgroundGradient() ) modified = true;
         else if( m_ui.matchTitleBarColor->currentIndex() != m_internalSettings->matchTitleBarColor() ) modified = true;
         else if( m_ui.customColorBox->isChecked() != m_internalSettings->customColorBox() ) modified = true;
