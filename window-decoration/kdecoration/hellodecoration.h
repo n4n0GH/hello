@@ -32,6 +32,7 @@
 #include <QPainterPath>
 #include <QPalette>
 #include <QPropertyAnimation>
+#include <QVariantAnimation>
 #include <QVariant>
 
 #include <memory>
@@ -112,6 +113,10 @@ namespace Hello
         //@{
         Q_INVOKABLE bool wantsSampledTitleBarColor() const;
         Q_INVOKABLE void setSampledTitleBarColor( const QColor &color );
+
+        //* like setSampledTitleBarColor(), but fades from the current titlebar color: for a
+        //* window that is shown already
+        Q_INVOKABLE void fadeToSampledTitleBarColor( const QColor &color );
 
         //* the color scheme's window background (toolbars) and view background (sidebars, lists),
         //* to recognize a toolbar next to a sidebar that reaches up to the titlebar
@@ -205,6 +210,10 @@ namespace Hello
 
         //* color of the window contents below the titlebar, invalid until sampled
         QColor m_sampledTitleBarColor;
+
+        //* fade to a new sampled color: from this color, over the animation's progress (0 to 1)
+        QColor m_sampledFadeFrom;
+        QVariantAnimation *m_sampledFade;
 
     };
 

@@ -27,7 +27,7 @@ namespace Hello
     The decoration and the effect only talk through Qt's meta object system, so neither
     links against the other:
       - Hello::Decoration::wantsSampledTitleBarColor() -> bool
-      - Hello::Decoration::setSampledTitleBarColor(QColor)
+      - Hello::Decoration::setSampledTitleBarColor(QColor), fadeToSampledTitleBarColor(QColor)
       - Hello::Decoration::schemeWindowColor() -> QColor
       - Hello::Decoration::schemeViewColor() -> QColor
       - Hello::Decoration::sampledTitleBarColorRequested() signal, to sample again
@@ -64,8 +64,9 @@ namespace Hello
         void scheduleSample( KWin::EffectWindow *window );
         void sample( KWin::EffectWindow *window );
 
-        //* hand the color to the decoration
-        void deliver( KWin::EffectWindow *window, const QColor &color );
+        //* hand the color to the decoration: at once, or fading to it for a window that is shown already
+        enum class Delivery { Immediate, Fade };
+        void deliver( KWin::EffectWindow *window, const QColor &color, Delivery delivery );
         void cancel( KWin::EffectWindow *window );
 
         //* read the color of the window contents below the titlebar, invalid if there is nothing yet

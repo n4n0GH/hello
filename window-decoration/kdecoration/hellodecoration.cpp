@@ -182,8 +182,14 @@ namespace Hello
     Decoration::Decoration(QObject *parent, const QVariantList &args)
         : KDecoration3::Decoration(parent, args)
         , m_animation( new QPropertyAnimation( this ) )
+        , m_sampledFade( new QVariantAnimation( this ) )
     {
         g_sDecoCount++;
+
+        m_sampledFade->setStartValue( 0.0 );
+        m_sampledFade->setEndValue( 1.0 );
+        m_sampledFade->setEasingCurve( QEasingCurve::InOutQuad );
+        connect( m_sampledFade, &QVariantAnimation::valueChanged, this, [this]() { update(); } );
     }
 
     //________________________________________________________________
@@ -219,6 +225,10 @@ namespace Hello
         // if the color was taken from the window contents
         else if ( useSampledTitleBarColor() )
         {
+            if( m_sampledFade->state() == QAbstractAnimation::Running )
+            {
+                return KColorUtils::mix( m_sampledFadeFrom, m_sampledTitleBarColor, m_sampledFade->currentValue().toReal() );
+            }
             return m_sampledTitleBarColor;
         }
         // if users want to specify their own color values
@@ -309,9 +319,30 @@ namespace Hello
     //________________________________________________________________
     void Decoration::setSampledTitleBarColor( const QColor &color )
     {
+        m_sampledFade->stop();
         if( m_sampledTitleBarColor == color ) return;
         m_sampledTitleBarColor = color;
         if( useSampledTitleBarColor() ) update();
+    }
+
+    //________________________________________________________________
+    void Decoration::fadeToSampledTitleBarColor( const QColor &color )
+    {
+        if( m_sampledTitleBarColor == color ) return;
+
+        // fade from whatever the titlebar shows now: the color scheme's, or a previous sample, or mid fade
+        const QColor from = titleBarColor();
+        if( !m_internalSettings->animationsEnabled() || !wantsSampledTitleBarColor() || from == color )
+        {
+            setSampledTitleBarColor( color );
+            return;
+        }
+
+        m_sampledFade->stop();
+        m_sampledFadeFrom = from;
+        m_sampledTitleBarColor = color;
+        m_sampledFade->setDuration( m_internalSettings->animationsDuration() );
+        m_sampledFade->start();
     }
 
     //________________________________________________________________

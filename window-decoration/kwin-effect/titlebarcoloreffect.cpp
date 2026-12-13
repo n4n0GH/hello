@@ -150,15 +150,21 @@ namespace Hello
         Settings does, right below the titlebar): do not flash a black titlebar for that. A window
         that is black there gets its color from the next sample, moments later.
         */
-        if( color.isValid() && color != QColor( Qt::black ) ) deliver( window, color );
+        if( color.isValid() && color != QColor( Qt::black ) ) deliver( window, color, Delivery::Immediate );
         scheduleSample( window );
     }
 
     //________________________________________________________________
-    void TitleBarColorEffect::deliver( KWin::EffectWindow *window, const QColor &color )
+    void TitleBarColorEffect::deliver( KWin::EffectWindow *window, const QColor &color, Delivery delivery )
     {
         KDecoration3::Decoration *decoration = window->decoration();
         if( !isHelloDecoration( decoration ) ) return;
+
+        // a decoration from before the fade does not have fadeToSampledTitleBarColor(): set the color then
+        if( delivery == Delivery::Fade
+            && QMetaObject::invokeMethod( decoration, "fadeToSampledTitleBarColor", Qt::DirectConnection, Q_ARG( QColor, color ) ) )
+        { return; }
+
         QMetaObject::invokeMethod( decoration, "setSampledTitleBarColor", Qt::DirectConnection, Q_ARG( QColor, color ) );
     }
 
@@ -228,8 +234,9 @@ namespace Hello
             return;
         }
 
+        // the window is shown by now: fade the titlebar to its new color
         cancel( window );
-        deliver( window, color );
+        deliver( window, color, Delivery::Fade );
     }
 
     //________________________________________________________________
