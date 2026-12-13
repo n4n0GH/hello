@@ -34,7 +34,8 @@ namespace Hello
 
     Sampling renders a thin strip along the top of the window contents into a small offscreen
     texture and reads it back: the color 20px from the left, unless that is a sidebar next
-    to a toolbar (see readColor()). It happens when the window is added, before its first frame is painted,
+    to a toolbar, and nothing when the strip is content rather than a flat band of one or two
+    colors (see readColor()). It happens when the window is added, before its first frame is painted,
     and once more when the window has settled (or after the decoration asked for it),
     never while painting the screen.
     */
@@ -69,8 +70,25 @@ namespace Hello
         void deliver( KWin::EffectWindow *window, const QColor &color, Delivery delivery );
         void cancel( KWin::EffectWindow *window );
 
-        //* read the color of the window contents below the titlebar, invalid if there is nothing yet
-        QColor readColor( KWin::EffectWindow *window ) const;
+        //* what readColor() finds below the titlebar
+        struct Reading
+        {
+            enum class Kind
+            {
+                //* the window has not drawn anything there yet
+                Nothing,
+                //* content (a map, a picture, a video) rather than a toolbar or a header: no color to take
+                Content,
+                //* a color for the titlebar
+                Color,
+            };
+
+            Kind kind = Kind::Nothing;
+            QColor color;
+        };
+
+        //* read the window contents below the titlebar
+        Reading readColor( KWin::EffectWindow *window ) const;
 
         struct Pending
         {

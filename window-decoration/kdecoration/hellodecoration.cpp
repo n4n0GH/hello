@@ -222,17 +222,24 @@ namespace Hello
         {
             return m_internalSettings->customColorSelectEx();
         }
-        // if the color was taken from the window contents
-        else if ( useSampledTitleBarColor() )
+        // fading to a color taken from the window contents, or back from one
+        else if ( wantsSampledTitleBarColor() && m_sampledFade->state() == QAbstractAnimation::Running )
         {
-            if( m_sampledFade->state() == QAbstractAnimation::Running )
-            {
-                return KColorUtils::mix( m_sampledFadeFrom, m_sampledTitleBarColor, m_sampledFade->currentValue().toReal() );
-            }
-            return m_sampledTitleBarColor;
+            const QColor to = m_sampledTitleBarColor.isValid() ? m_sampledTitleBarColor : unsampledTitleBarColor();
+            return KColorUtils::mix( m_sampledFadeFrom, to, m_sampledFade->currentValue().toReal() );
         }
+        // if the color was taken from the window contents
+        else if ( useSampledTitleBarColor() ) return m_sampledTitleBarColor;
+        else return unsampledTitleBarColor();
+    }
+
+    //________________________________________________________________
+    QColor Decoration::unsampledTitleBarColor() const
+    {
+        auto c = window();
+
         // if users want to specify their own color values
-        else if ( m_internalSettings->customColorBox() )
+        if ( m_internalSettings->customColorBox() )
         {
             return m_internalSettings->customColorSelect();
         }
@@ -319,10 +326,18 @@ namespace Hello
     //________________________________________________________________
     void Decoration::setSampledTitleBarColor( const QColor &color )
     {
+        // repaint when the titlebar showed the sample, or a fade that now jumps to its end
+        const bool wasFading = m_sampledFade->state() == QAbstractAnimation::Running;
+        const bool wasShown = wasFading || useSampledTitleBarColor();
         m_sampledFade->stop();
-        if( m_sampledTitleBarColor == color ) return;
+        if( m_sampledTitleBarColor == color )
+        {
+            if( wasFading ) update();
+            return;
+        }
+
         m_sampledTitleBarColor = color;
-        if( useSampledTitleBarColor() ) update();
+        if( wasShown || useSampledTitleBarColor() ) update();
     }
 
     //________________________________________________________________
@@ -330,9 +345,11 @@ namespace Hello
     {
         if( m_sampledTitleBarColor == color ) return;
 
-        // fade from whatever the titlebar shows now: the color scheme's, or a previous sample, or mid fade
+        // fade from whatever the titlebar shows now: the color scheme's, or a previous sample, or mid fade,
+        // to the sample, or to the usual color when the sample is dropped
         const QColor from = titleBarColor();
-        if( !m_internalSettings->animationsEnabled() || !wantsSampledTitleBarColor() || from == color )
+        const QColor to = color.isValid() ? color : unsampledTitleBarColor();
+        if( !m_internalSettings->animationsEnabled() || !wantsSampledTitleBarColor() || from == to )
         {
             setSampledTitleBarColor( color );
             return;

@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <vector>
 
 namespace
 {
@@ -61,11 +62,70 @@ namespace
     // how far a channel may be off and still match a color scheme color
     constexpr int s_matchTolerance = 2;
 
+    /*
+    Toolbars and headers are flat: the strip below the titlebar is one color, or two next to a
+    sidebar, plus a separator line here and there. Content that reaches up to the titlebar (a map,
+    a picture, a video) has many colors, and anti-aliased edges between them. The strip counts as
+    a flat band when its most common colors cover nearly all of it.
+    */
+    constexpr int s_bandColors = 2;
+    constexpr qreal s_bandCoverage = 0.97;
+    // distinct colors to tell apart before the rest counts as content anyway
+    constexpr int s_maxDistinctColors = 32;
+
     bool sameColor( const QColor &a, const QColor &b )
     {
         return std::abs( a.red() - b.red() ) <= s_matchTolerance
             && std::abs( a.green() - b.green() ) <= s_matchTolerance
             && std::abs( a.blue() - b.blue() ) <= s_matchTolerance;
+    }
+
+    // the color of a premultiplied RGBA pixel, invalid where the window has not drawn anything
+    QColor pixelColor( const uchar *pixel )
+    {
+        const int a = pixel[3];
+        if( a < s_minAlpha ) return QColor();
+
+        // the titlebar itself is opaque, so a translucent window just gives its color: undo the premultiplied alpha
+        const auto unpremultiply = [a]( int value ) { return std::clamp( value*255/a, 0, 255 ); };
+        return QColor( unpremultiply( pixel[0] ), unpremultiply( pixel[1] ), unpremultiply( pixel[2] ) );
+    }
+
+    // whether a row of the strip is a flat band, and `color` one of its main colors (see s_bandColors)
+    bool isFlatBand( const QImage &strip, int row, const QColor &color )
+    {
+        struct Bin { QColor color; int count; };
+        std::vector<Bin> bins;
+        bins.reserve( s_maxDistinctColors );
+
+        int drawn = 0;
+        const uchar *line = strip.constScanLine( row );
+        for( int column = 0; column < strip.width(); ++column )
+        {
+            const QColor pixel = pixelColor( line + 4*column );
+            if( !pixel.isValid() ) continue;
+            ++drawn;
+
+            const auto bin = std::find_if( bins.begin(), bins.end(), [&pixel]( const Bin &bin ) { return sameColor( bin.color, pixel ); } );
+            if( bin != bins.end() ) ++bin->count;
+            else if( int( bins.size() ) < s_maxDistinctColors ) bins.push_back( { pixel, 1 } );
+        }
+
+        if( drawn == 0 ) return false;
+
+        // the most common colors first
+        std::sort( bins.begin(), bins.end(), []( const Bin &a, const Bin &b ) { return a.count > b.count; } );
+        const int main = std::min<int>( bins.size(), s_bandColors );
+
+        int covered = 0;
+        bool hasColor = false;
+        for( int i = 0; i < main; ++i )
+        {
+            covered += bins[i].count;
+            hasColor |= sameColor( bins[i].color, color );
+        }
+
+        return hasColor && covered >= s_bandCoverage*drawn;
     }
 
     // a color the decoration takes from the window's color scheme: invalid if it does not know it
@@ -143,14 +203,15 @@ namespace Hello
         before KWin has painted it, so the titlebar has its color from the very first frame.
         Apps often finish drawing a bit later though, so sample again once the window settles.
         */
-        const QColor color = readColor( window );
+        const Reading reading = readColor( window );
 
         /*
         Some apps show pure black where they have not drawn yet in their first frame (System
         Settings does, right below the titlebar): do not flash a black titlebar for that. A window
         that is black there gets its color from the next sample, moments later.
         */
-        if( color.isValid() && color != QColor( Qt::black ) ) deliver( window, color, Delivery::Immediate );
+        if( reading.kind == Reading::Kind::Color && reading.color != QColor( Qt::black ) ) deliver( window, reading.color, Delivery::Immediate );
+        else if( reading.kind == Reading::Kind::Content ) deliver( window, QColor(), Delivery::Immediate );
         scheduleSample( window );
     }
 
@@ -225,8 +286,8 @@ namespace Hello
             return;
         }
 
-        const QColor color = readColor( window );
-        if( !color.isValid() )
+        const Reading reading = readColor( window );
+        if( reading.kind == Reading::Kind::Nothing )
         {
             // nothing drawn there yet
             if( ++it->attempts < s_maxAttempts ) it->timer->start( s_retryDelay );
@@ -234,9 +295,12 @@ namespace Hello
             return;
         }
 
-        // the window is shown by now: fade the titlebar to its new color
+        /*
+        the window is shown by now: fade the titlebar to its new color, or back to its usual
+        color for content (a map that finished loading after a flat placeholder, say)
+        */
         cancel( window );
-        deliver( window, color, Delivery::Fade );
+        deliver( window, reading.kind == Reading::Kind::Color ? reading.color : QColor(), Delivery::Fade );
     }
 
     //________________________________________________________________
@@ -304,12 +368,14 @@ namespace Hello
     }
 
     //________________________________________________________________
-    QColor TitleBarColorEffect::readColor( KWin::EffectWindow *effectWindow ) const
+    TitleBarColorEffect::Reading TitleBarColorEffect::readColor( KWin::EffectWindow *effectWindow ) const
     {
+        const auto colorReading = []( const QColor &color ) { return Reading{ Reading::Kind::Color, color }; };
+
         // the point to sample, in global logical coordinates
         const KWin::RectF frame = effectWindow->frameGeometry();
         const KWin::RectF client = effectWindow->clientGeometry();
-        if( client.width() < 1 || client.height() < s_sampleY + 1 ) return QColor();
+        if( client.width() < 1 || client.height() < s_sampleY + 1 ) return {};
 
         const qreal x = std::clamp( frame.x() + s_sampleX, client.x(), client.x() + client.width() - 1 );
         const qreal y = client.y() + s_sampleY;
@@ -323,24 +389,19 @@ namespace Hello
         const int left = qFloor( client.x() );
         const int width = qCeil( client.x() + client.width() ) - left;
         const QImage strip = renderContents( effectWindow, KWin::RectF( left, qFloor( y ) - 1, width, 3 ), 1.0, QSize( width, 3 ) );
-        if( strip.isNull() ) return QColor();
+        if( strip.isNull() ) return {};
 
         const auto colorAt = [&strip, left]( qreal globalX ) -> QColor
         {
             const int column = std::clamp( qFloor( globalX ) - left, 0, strip.width() - 1 );
-            const uchar *pixel = strip.constScanLine( 1 ) + 4*column;
-            const int a = pixel[3];
-
-            // below this alpha the window has not drawn anything there
-            if( a < s_minAlpha ) return QColor();
-
-            // the titlebar itself is opaque, so a translucent window just gives its color: undo the premultiplied alpha
-            const auto unpremultiply = [a]( int value ) { return std::clamp( value*255/a, 0, 255 ); };
-            return QColor( unpremultiply( pixel[0] ), unpremultiply( pixel[1] ), unpremultiply( pixel[2] ) );
+            return pixelColor( strip.constScanLine( 1 ) + 4*column );
         };
 
         const QColor color = colorAt( x );
-        if( !color.isValid() ) return color;
+        if( !color.isValid() ) return {};
+
+        // content rather than a toolbar or a header: the titlebar keeps its usual color
+        if( !isFlatBand( strip, 1, color ) ) return { Reading::Kind::Content, QColor() };
 
         /*
         The view background: either a sidebar that reaches up to the titlebar, or a window that is
@@ -350,18 +411,18 @@ namespace Hello
         */
         KDecoration3::Decoration *decoration = effectWindow->decoration();
         const QColor viewColor = schemeColor( decoration, "schemeViewColor" );
-        if( !viewColor.isValid() || !sameColor( color, viewColor ) ) return color;
+        if( !viewColor.isValid() || !sameColor( color, viewColor ) ) return colorReading( color );
 
         const QColor windowColor = schemeColor( decoration, "schemeWindowColor" );
-        if( !windowColor.isValid() || sameColor( windowColor, viewColor ) ) return color;
+        if( !windowColor.isValid() || sameColor( windowColor, viewColor ) ) return colorReading( color );
 
         for( const qreal fraction : s_toolbarSamples )
         {
             const QColor toolbar = colorAt( client.x() + fraction*client.width() );
-            if( toolbar.isValid() && sameColor( toolbar, windowColor ) ) return toolbar;
+            if( toolbar.isValid() && sameColor( toolbar, windowColor ) ) return colorReading( toolbar );
         }
 
-        return color;
+        return colorReading( color );
     }
 
 }

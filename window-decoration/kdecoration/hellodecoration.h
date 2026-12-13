@@ -112,6 +112,8 @@ namespace Hello
         //* through the meta object system: keep the names in sync with kwin-effect/
         //@{
         Q_INVOKABLE bool wantsSampledTitleBarColor() const;
+
+        //* an invalid color drops the sample: the titlebar goes back to its usual color
         Q_INVOKABLE void setSampledTitleBarColor( const QColor &color );
 
         //* like setSampledTitleBarColor(), but fades from the current titlebar color: for a
@@ -189,6 +191,9 @@ namespace Hello
 
         //* whether the titlebar is painted with the color sampled from the window contents
         bool useSampledTitleBarColor() const;
+
+        //* the titlebar color without a sample: the custom color or the automatic one
+        QColor unsampledTitleBarColor() const;
 
         //*@name border size
         //@{
