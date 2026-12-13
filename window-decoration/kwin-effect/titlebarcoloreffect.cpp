@@ -26,10 +26,11 @@
 
 #include <KDecoration3/Decoration>
 
+#include <QImage>
 #include <QTimer>
+#include <QtMath>
 
 #include <algorithm>
-#include <vector>
 
 namespace
 {
@@ -117,7 +118,13 @@ namespace Hello
         Apps often finish drawing a bit later though, so sample again once the window settles.
         */
         const QColor color = readColor( window );
-        if( color.isValid() ) deliver( window, color );
+
+        /*
+        Some apps show pure black where they have not drawn yet in their first frame (System
+        Settings does, right below the titlebar): do not flash a black titlebar for that. A window
+        that is black there gets its color from the next sample, moments later.
+        */
+        if( color.isValid() && color != QColor( Qt::black ) ) deliver( window, color );
         scheduleSample( window );
     }
 
@@ -216,41 +223,33 @@ namespace Hello
     { cancel( window ); }
 
     //________________________________________________________________
-    QColor TitleBarColorEffect::readColor( KWin::EffectWindow *effectWindow ) const
+    /*
+    Renders `geometry` (global logical coordinates) of the window contents, without decoration and
+    shadow, at `scale` into an image of `size` pixels, premultiplied RGBA. Null when it cannot.
+    */
+    static QImage renderContents( KWin::EffectWindow *effectWindow, const KWin::RectF &geometry, qreal scale, const QSize &size )
     {
         KWin::Window *window = effectWindow->window();
-        if( !window || !window->windowItem() ) return QColor();
-
-        // the point to sample, in global logical coordinates
-        const KWin::RectF frame = effectWindow->frameGeometry();
-        const KWin::RectF client = effectWindow->clientGeometry();
-        if( client.width() < 1 || client.height() < s_sampleY + 1 ) return QColor();
-
-        const qreal x = std::clamp( frame.x() + s_sampleX, client.x(), client.x() + client.width() - 1 );
-        const qreal y = client.y() + s_sampleY;
-        const KWin::RectF geometry( x, y, 1, 1 );
+        if( !window || !window->windowItem() ) return QImage();
 
         KWin::RenderDevice *device = KWin::Compositor::self()->primaryDevice();
-        if( !device ) return QColor();
+        if( !device ) return QImage();
 
         const auto context = device->eglContext();
-        if( !context || !context->makeCurrent() ) return QColor();
+        if( !context || !context->makeCurrent() ) return QImage();
 
-        // one logical pixel of the window, at its native resolution
-        const qreal scale = window->targetScale();
-        const int nativeSize = std::max( 1, qRound( scale ) );
-        const auto texture = KWin::GLTexture::allocate( GL_RGBA8, QSize( nativeSize, nativeSize ) );
-        if( !texture ) return QColor();
+        const auto texture = KWin::GLTexture::allocate( GL_RGBA8, size );
+        if( !texture ) return QImage();
         texture->setContentTransform( KWin::OutputTransform::FlipY );
 
         KWin::GLFramebuffer framebuffer( texture.get() );
-        if( !framebuffer.valid() ) return QColor();
+        if( !framebuffer.valid() ) return QImage();
 
         KWin::RenderTarget renderTarget( &framebuffer );
         KWin::RenderViewport viewport( geometry, scale, renderTarget, QPoint() );
 
         KWin::ItemRenderer *renderer = KWin::kwinApp()->scene()->renderer( device );
-        if( !renderer || !renderer->beginFrame( renderTarget, viewport ) ) return QColor();
+        if( !renderer || !renderer->beginFrame( renderTarget, viewport ) ) return QImage();
 
         glClearColor( 0.0, 0.0, 0.0, 0.0 );
         glClear( GL_COLOR_BUFFER_BIT );
@@ -262,29 +261,43 @@ namespace Hello
             [windowItem]( KWin::Item *item ) { return item == windowItem->decorationItem() || item == windowItem->shadowItem(); },
             {} );
         renderer->endFrame();
-        if( !rendered ) return QColor();
+        if( !rendered ) return QImage();
 
-        std::vector<uchar> pixels( nativeSize*nativeSize*4 );
+        QImage image( size, QImage::Format_RGBA8888_Premultiplied );
         KWin::GLFramebuffer::pushFramebuffer( &framebuffer );
-        context->glReadnPixels( 0, 0, nativeSize, nativeSize, GL_RGBA, GL_UNSIGNED_BYTE, pixels.size(), pixels.data() );
+        context->glReadnPixels( 0, 0, size.width(), size.height(), GL_RGBA, GL_UNSIGNED_BYTE, image.sizeInBytes(), image.bits() );
         KWin::GLFramebuffer::popFramebuffer();
+        return image;
+    }
 
-        // average, in case of a scaled window, and undo the premultiplied alpha
-        int r = 0, g = 0, b = 0, a = 0;
-        for( size_t i = 0; i < pixels.size(); i += 4 )
-        {
-            r += pixels[i];
-            g += pixels[i + 1];
-            b += pixels[i + 2];
-            a += pixels[i + 3];
-        }
+    //________________________________________________________________
+    QColor TitleBarColorEffect::readColor( KWin::EffectWindow *effectWindow ) const
+    {
+        // the point to sample, in global logical coordinates
+        const KWin::RectF frame = effectWindow->frameGeometry();
+        const KWin::RectF client = effectWindow->clientGeometry();
+        if( client.width() < 1 || client.height() < s_sampleY + 1 ) return QColor();
 
-        const int count = nativeSize*nativeSize;
-        a /= count;
+        const qreal x = std::clamp( frame.x() + s_sampleX, client.x(), client.x() + client.width() - 1 );
+        const qreal y = client.y() + s_sampleY;
+
+        /*
+        Render the 3x3 logical pixels around the point at scale 1, aligned to whole logical pixels,
+        and take the one in the middle. Rendering just that one pixel at the output scale reads
+        nothing at all for some windows at a fractional scale (a Qt widgets dialog at 1.25 did).
+        */
+        const QPoint origin( qFloor( x ) - 1, qFloor( y ) - 1 );
+        const QImage image = renderContents( effectWindow, KWin::RectF( origin.x(), origin.y(), 3, 3 ), 1.0, QSize( 3, 3 ) );
+        if( image.isNull() ) return QColor();
+
+        const uchar *pixel = image.constScanLine( 1 ) + 4;
+        const int r = pixel[0], g = pixel[1], b = pixel[2], a = pixel[3];
+
+        // below this alpha the window has not drawn anything there
         if( a < s_minAlpha ) return QColor();
 
-        // the titlebar itself is opaque, so a translucent window just gives its color
-        const auto unpremultiply = [a, count]( int sum ) { return std::clamp( sum/count*255/a, 0, 255 ); };
+        // the titlebar itself is opaque, so a translucent window just gives its color: undo the premultiplied alpha
+        const auto unpremultiply = [a]( int value ) { return std::clamp( value*255/a, 0, 255 ); };
         return QColor( unpremultiply( r ), unpremultiply( g ), unpremultiply( b ) );
     }
 
