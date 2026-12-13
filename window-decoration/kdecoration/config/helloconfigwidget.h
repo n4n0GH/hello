@@ -72,6 +72,9 @@ namespace Hello
         //* set changed state
         void setChanged( bool );
 
+        //* keep the dialog hosting the settings at least as wide as the settings
+        bool eventFilter( QObject*, QEvent* ) override;
+
         private:
 
         //*@name the KWin effect that takes the titlebar color from the window contents
@@ -87,6 +90,12 @@ namespace Hello
 
         //* whether the KDE-Rounded-Corners effect is installed and turned on
         static bool cornersEffectEnabled();
+
+        //* the narrowest the settings can be without cutting anything off
+        void updateMinimumWidth();
+
+        //* make the window hosting the settings at least as wide as updateMinimumWidth() asks
+        void fitHostWindow();
 
         //* ui
         Ui_HelloConfigurationUI m_ui;

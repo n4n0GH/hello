@@ -31,9 +31,15 @@
 #include <KLocalizedString>
 
 #include <QCoreApplication>
+#include <QEvent>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QTimer>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QFileInfo>
+
+#include <algorithm>
 // TODO: clean up the connectors and group them like they appear within the UI
 namespace Hello
 {
@@ -68,6 +74,10 @@ namespace Hello
 
         // the rounded corners effect decides the corner radius of the windows it shapes
         m_ui.cornersEffectNote->setVisible( cornersEffectEnabled() );
+
+        // the settings must never be narrower than their widest tab
+        updateMinimumWidth();
+        widget()->installEventFilter( this );
 
         // titlebar settings
         connect( m_ui.titleBarHeightSpin, SIGNAL(valueChanged(int)), SLOT(updateChanged()) );
@@ -400,6 +410,61 @@ namespace Hello
     void ConfigWidget::setChanged( bool value )
     {
         setNeedsSave( value );
+    }
+
+    //_________________________________________________________
+    void ConfigWidget::updateMinimumWidth()
+    {
+        /*
+        A scroll area is as narrow as its scroll bar lets it be, whatever it holds, so the tabs that
+        scroll would not count towards the width the settings need. Scroll them vertically only and
+        make each one as wide as its contents need.
+        */
+        for( QScrollArea* area : { m_ui.scrollArea, m_ui.scrollArea_2 } )
+        {
+            area->setHorizontalScrollBarPolicy( Qt::ScrollBarAlwaysOff );
+            area->setMinimumWidth(
+                area->widget()->minimumSizeHint().width()
+                + area->verticalScrollBar()->sizeHint().width()
+                + 2*area->frameWidth() );
+        }
+
+        /*
+        The width goes on the tab widget, not on the page: a widget's size hint ignores its own
+        minimum size but not those of its children, and the dialog the settings open in takes its
+        initial size from the size hint.
+        */
+        const int width = std::max( widget()->minimumWidth(), m_ui.tabWidget->minimumSizeHint().width() );
+        m_ui.tabWidget->setMinimumWidth( width );
+        widget()->setMinimumWidth( width );
+    }
+
+    //_________________________________________________________
+    void ConfigWidget::fitHostWindow()
+    {
+        /*
+        The settings open in a dialog that puts them in a scroll area of its own: that does not
+        pass their minimum width on to the dialog, which could be made narrower than them and
+        cut them off on the right. Make the dialog itself that much wider at least.
+        */
+        QWidget* page = widget();
+        QWidget* window = page->window();
+        QWidget* host = page->parentWidget();
+        if( window == page || !host ) return;
+
+        const int chrome = window->width() - host->width();
+        const int width = chrome + page->minimumWidth();
+        if( window->minimumWidth() < width ) window->setMinimumWidth( width );
+    }
+
+    //_________________________________________________________
+    bool ConfigWidget::eventFilter( QObject* object, QEvent* event )
+    {
+        // wait for the dialog to lay itself out, the widths of its parts are only known then
+        if( object == widget() && event->type() == QEvent::Show )
+        { QTimer::singleShot( 0, this, &ConfigWidget::fitHostWindow ); }
+
+        return KCModule::eventFilter( object, event );
     }
 
 }
