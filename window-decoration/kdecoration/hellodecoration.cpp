@@ -1028,6 +1028,21 @@ namespace Hello
             const QRectF windowRect( c->isShaded() ? titleRect : innerRect );
             const QPainterPath windowPath = roundedRectPath( windowRect, radius, radius, radius, radius );
 
+            /*
+            Mask out the window, 1px short of its edge. The texture is drawn at scale 1 and KWin
+            scales it with linear filtering: at a fractional display scale the screen pixel right
+            outside the window blends the shadow with the cut-out texel next to it, by an amount that
+            changes with the window position, which looks like a gap between window and shadow that
+            flickers while the window moves. With the cut-out edge 1px inside the window, that blend
+            happens under the window and the pixels outside get the full shadow. The inset ring stays
+            concentric with the window corners (radius - 1).
+            */
+            const qreal maskInset = 1;
+            const qreal maskRadius = std::max<qreal>( radius - maskInset, 0 );
+            const QPainterPath maskPath = roundedRectPath(
+                windowRect.adjusted( maskInset, maskInset, -maskInset, -maskInset ),
+                maskRadius, maskRadius, maskRadius, maskRadius );
+
             painter.setPen(Qt::NoPen);
             painter.setBrush(Qt::black);
             if( dark ){
@@ -1035,7 +1050,7 @@ namespace Hello
             } else {
                 painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
             }
-            painter.drawPath( windowPath );
+            painter.drawPath( maskPath );
 
             /*
             Draw outline: the 1px wide ring right outside the window, between the window outline
