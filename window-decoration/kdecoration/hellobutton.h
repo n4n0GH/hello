@@ -115,6 +115,9 @@ namespace Hello
         //* draw button icon
         void drawIcon( QPainter *) const;
 
+        //* the exclude from capture indicator: no button shape, just Breeze's spy in the title color
+        void drawCaptureIndicator( QPainter * ) const;
+
         //*@name colors
         //@{
         QColor foregroundColor() const;

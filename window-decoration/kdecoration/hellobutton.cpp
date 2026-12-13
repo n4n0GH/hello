@@ -25,6 +25,8 @@
 #include <KColorUtils>
 
 #include <QPainter>
+#include <QPainterPath>
+#include <QPainterPathStroker>
 
 namespace Hello
 {
@@ -119,6 +121,11 @@ namespace Hello
                 QObject::connect(d->window(), &KDecoration3::DecoratedWindow::iconChanged, b, [b]() { b->update(); });
                 break;
 
+                // KDecoration shows it, and keeps it checked, while the window is excluded from capture
+                case DecorationButtonType::ExcludeFromCapture:
+                QObject::connect(b, &KDecoration3::DecorationButton::checkedChanged, b, [b]() { b->update(); });
+                break;
+
                 default: break;
 
             }
@@ -145,18 +152,26 @@ namespace Hello
 
         if( !m_iconSize.isValid() ) m_iconSize = geometry().size().toSize();
 
-        // menu button
-        if (type() == DecorationButtonType::Menu)
+        switch( type() )
         {
+            // menu button
+            case DecorationButtonType::Menu:
+            {
+                const QRectF iconRect( geometry().topLeft(), m_iconSize );
+                decoration()->window()->icon().paint(painter, iconRect.toRect());
+                break;
+            }
 
-            const QRectF iconRect( geometry().topLeft(), m_iconSize );
-            decoration()->window()->icon().paint(painter, iconRect.toRect());
+            // just space between buttons
+            case DecorationButtonType::Spacer: break;
 
+            case DecorationButtonType::ExcludeFromCapture:
+            drawCaptureIndicator( painter );
+            break;
 
-        } else {
-
+            default:
             drawIcon( painter );
-
+            break;
         }
 
         painter->restore();
@@ -371,6 +386,71 @@ namespace Hello
 
         }
 
+    }
+
+    //__________________________________________________________________
+    void Button::drawCaptureIndicator( QPainter *painter ) const
+    {
+        auto d = qobject_cast<Decoration*>( decoration() );
+        if( !d ) return;
+
+        /*
+        Full strength while the window is excluded from capture. Unchecked, it only shows when the
+        indicator is set to be always visible: faint then, so the two states are told apart. Hover
+        and press soften it, as it toggles the exclusion.
+        */
+        qreal opacity = isChecked() ? 1.0 : 0.35;
+        if( isPressed() ) opacity *= 0.5;
+        else if( isHovered() ) opacity = isChecked() ? 0.7 : 0.6;
+
+        QColor color( d->fontColor() );
+        color.setAlphaF( color.alphaF()*opacity );
+
+        painter->setRenderHints( QPainter::Antialiasing );
+
+        // the same coordinates as drawIcon(): rendering inside QRect( 0, 0, 18, 18 )
+        painter->translate( geometry().topLeft() );
+        const qreal width( m_iconSize.width() );
+        painter->scale( width/20, width/20 );
+        painter->translate( 1, 1 );
+
+        // a spy: hat and glasses, after Breeze's (like the view-private icon)
+        const qreal cx = 9, cy = 9;
+
+        // hat crown with a dip at the top
+        const QPolygonF crown{
+            QPointF( cx - 4.1, cy - 2.5 ),
+            QPointF( cx - 3.2, cy - 6.1 ),
+            QPointF( cx, cy - 5 ),
+            QPointF( cx + 3.2, cy - 6.1 ),
+            QPointF( cx + 4.1, cy - 2.5 ) };
+
+        QPainterPath lines;
+        lines.addPolygon( crown );
+        lines.closeSubpath();
+
+        // hat brim
+        lines.moveTo( cx - 6.2, cy - 0.5 );
+        lines.lineTo( cx + 6.2, cy - 0.5 );
+
+        // glasses: lenses and bridge
+        lines.addEllipse( QPointF( cx - 4, cy + 3.8 ), 2.3, 2.3 );
+        lines.addEllipse( QPointF( cx + 4, cy + 3.8 ), 2.3, 2.3 );
+        lines.moveTo( cx - 1.5, cy + 3.8 );
+        lines.lineTo( cx + 1.5, cy + 3.8 );
+
+        QPainterPathStroker stroker;
+        stroker.setCapStyle( Qt::RoundCap );
+        stroker.setJoinStyle( Qt::RoundJoin );
+        stroker.setWidth( 1.3*qMax((qreal)1.0, 20/width ) );
+
+        // one shape, the crown filled, painted once: overlapping strokes would show darker when faint
+        QPainterPath filledCrown;
+        filledCrown.addPolygon( crown );
+        filledCrown.closeSubpath();
+        const QPainterPath shape = stroker.createStroke( lines ).united( filledCrown );
+
+        painter->fillPath( shape, color );
     }
 
     //__________________________________________________________________
