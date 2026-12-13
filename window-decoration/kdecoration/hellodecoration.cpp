@@ -411,6 +411,14 @@ namespace Hello
     }
 
     //________________________________________________________________
+    void Decoration::hoverLeaveEvent(QHoverEvent *event)
+    {
+        // leaving the decoration straight from a button leaves the button group too
+        if (objectName() != QLatin1String("applet-window-buttons")) setButtonHovered(false);
+        KDecoration3::Decoration::hoverLeaveEvent(event);
+    }
+
+    //________________________________________________________________
     void Decoration::updateTitleBar()
     {
         auto s = settings();

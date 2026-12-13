@@ -104,8 +104,8 @@ namespace Hello
         //* apply configuration changes
         void reconfigure();
 
-        //* animation state
-        void updateAnimationState(bool);
+        //* start or reverse the hover animation when the button's hover state changes
+        void updateAnimationState();
 
         private:
 
@@ -119,6 +119,15 @@ namespace Hello
         //@{
         QColor foregroundColor() const;
         QColor backgroundColor() const;
+
+        //* the icon color while the icon is shown
+        QColor hoverForegroundColor() const;
+        //@}
+
+        //* whether the icon is shown because of hovering (single: this button, unison: any button)
+        bool showsHoverIcon() const;
+
+        //@{
         //@}
 
         Flag m_flag = FlagNone;
@@ -134,6 +143,9 @@ namespace Hello
 
         //* active state change opacity
         qreal m_opacity = 0;
+
+        //* the hover state the animation last went towards
+        bool m_animationHovered = false;
 
         //* colors
         const QRgb colorClose = 0xFFF25056;

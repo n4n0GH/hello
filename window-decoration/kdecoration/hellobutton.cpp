@@ -61,7 +61,9 @@ namespace Hello
                 decoration->setButtonHovered(hovered);
             });
         }
-        connect(decoration, &Decoration::buttonHoveredChanged, this, [this](){ 
+        // in unison mode every button follows the hover state of the whole button group
+        connect(decoration, &Decoration::buttonHoveredChanged, this, [this](){
+            updateAnimationState();
             update();
         });
 
@@ -375,6 +377,77 @@ namespace Hello
     QColor Button::foregroundColor() const
     {
         auto d = qobject_cast<Decoration*>( decoration() );
+        if( !d ) return QColor();
+
+        auto buttonIcons = d->internalSettings()->buttonIconsBox();
+
+        if( buttonIcons == 4 ) {
+
+            return QColor();
+
+        } else if( isPressed() ) {
+
+            return QColor(colorSymbol);
+
+        } else if(
+            (
+                type() == DecorationButtonType::KeepBelow
+                || type() == DecorationButtonType::KeepAbove
+                || type() == DecorationButtonType::Shade
+                || type() == DecorationButtonType::OnAllDesktops
+            ) && isChecked() ){
+
+            return d->titleBarColor();
+
+        } else if( buttonIcons == 2 || buttonIcons == 3 || showsHoverIcon() ){
+
+            return hoverForegroundColor();
+
+        } else if( m_animation->state() == QPropertyAnimation::Running ) {
+
+            /*
+            fading out: blend the icon into the button, starting from exactly the color it had
+            while shown, so every button fades the same way
+            */
+            const QColor icon = hoverForegroundColor();
+            if( !icon.isValid() ) return icon;
+
+            const QColor button = backgroundColor();
+            if( !button.isValid() ) {
+                QColor color( icon );
+                color.setAlphaF( color.alphaF() * m_opacity );
+                return color;
+            }
+            return KColorUtils::mix( button, icon, m_opacity );
+
+        } else {
+
+            return backgroundColor();
+
+        }
+
+    }
+
+    //__________________________________________________________________
+    bool Button::showsHoverIcon() const
+    {
+        auto d = qobject_cast<Decoration*>( decoration() );
+        if( !d ) return false;
+
+        switch( d->internalSettings()->buttonIconsBox() )
+        {
+            case 0: return isHovered();                         // on hover, single
+            case 1: return isHovered() || d->buttonHovered();   // on hover, all buttons in unison
+            default: return false;
+        }
+    }
+
+    //__________________________________________________________________
+    QColor Button::hoverForegroundColor() const
+    {
+        auto d = qobject_cast<Decoration*>( decoration() );
+        if( !d ) return QColor();
+
         auto c = d->window();
         auto s = d->internalSettings()->buttonCustomColor();
         QColor customCloseColor = d->internalSettings()->customCloseColor();
@@ -389,118 +462,24 @@ namespace Hello
 
         auto f = d->internalSettings()->forceBrightFonts();
         auto buttonIcons = d->internalSettings()->buttonIconsBox();
-        bool hovered = isHovered() || d->buttonHovered();
 
-        if( !d || buttonIcons == 4 ) {
-
-            return QColor();
-
-        } else if( isPressed() && buttonIcons != 4 ) {
-
-            return QColor(colorSymbol);
-        } else if( 
-            ( 
-                type() == DecorationButtonType::KeepBelow 
-                || type() == DecorationButtonType::KeepAbove 
-                || type() == DecorationButtonType::Shade 
-                || type() == DecorationButtonType::OnAllDesktops 
-            ) && isChecked() ){
-
-            return d->titleBarColor();
-
-        } else if( 
-            (buttonIcons == 2 || 
-            buttonIcons == 3 || 
-            ( buttonIcons == 0 ? isHovered() : hovered )) && buttonIcons != 4 ){
-
-            if ( c->isActive() && buttonIcons != 3 ){
-                QColor color;
-                if( type() == DecorationButtonType::Close ) {
-                    if(c->isCloseable() ){
-                        if(s){ color.setRgb(colorClose);
-                        } else { color = customCloseColor; }
-                    }
-                } else if( type() == DecorationButtonType::Maximize ) {
-                    if(c->isMaximizeable() ){
-                        if(s){ color.setRgb(colorMaximize);
-                        } else { color = customMaxColor; }
-                    }
-                } else if( type() == DecorationButtonType::Minimize ) {
-                    if(c->isMinimizeable() ){
-                        if(s){ color.setRgb(colorMinimize);
-                        } else { color = customMinColor; }
-                    }
-                } else if( type() == DecorationButtonType::Shade ) {
-                    if(s){ color.setRgb(colorOther);
-                    } else { color = customShadeColor; }
-                } else if( type() == DecorationButtonType::KeepBelow ) {
-                    if(s){ color.setRgb(colorOther);
-                    } else { color = customBelowColor; }
-                } else if( type() == DecorationButtonType::KeepAbove ) {
-                    if(s){ color.setRgb(colorOther);
-                    } else { color = customAboveColor; }
-                } else if( type() == DecorationButtonType::OnAllDesktops ) {
-                    if(s){ color.setRgb(colorOther);
-                    } else { color = customPinColor; }
-                } else if( type() == DecorationButtonType::ApplicationMenu ) {
-                    if(s){ color.setRgb(colorOther);
-                    } else { color = customMenuColor; }
-                } else {
-                    if(s){ color.setRgb(colorOther);
-                    } else { color = customOtherColor; }
-                }
-                if( !s ) {
-                    int y = (0.2126*color.red())+(0.7152*color.green())+(0.0722*color.blue());
-                    if ( y > 128 ) { return color.lighter(40); 
-                    } else if ( y == 0 ) { return Qt::white;
-                    } else { return color.lighter(240); }
-                } else { return color.lighter(40); }
-
-            } else if ( c->isActive() && buttonIcons == 3 ){
-
-                QColor color;
-                color = d->titleBarColor();
-                int y = (0.2126*color.red())+(0.7152*color.green())+(0.0722*color.blue());
-                QColor iconColor ( f ? Qt::white : y >= 128 ? color.lighter(40) : Qt::white );
-                return iconColor;
-
-            } else if ( !c->isActive() && buttonIcons == 3) {
-        
-                QColor color;
-                color = d->titleBarColor();
-                int y = (0.2126*color.red())+(0.7152*color.green())+(0.0722*color.blue());
-                QColor newColor ( f ? Qt::white : y > 128 ? color.lighter(40) : Qt::white );
-                return KColorUtils::mix(
-                    f ? color.lighter(140) : y > 128 ? newColor.lighter(140) : color.lighter(140),
-                    Qt::white,
-                    m_opacity );
-
-            } else {
-                QColor color;
-                color = d->titleBarColor();
-                return color.lighter(60);
-            }
-
-        } else if( m_animation->state() == QPropertyAnimation::Running ) {
-            
-            auto c = d->window();
-            if ( !c->isActive() ) {
-                QColor color;
-                color = d->titleBarColor();
-                color.setAlpha(255*m_opacity);
-                return color.lighter(60);
-            }
-
+        if ( c->isActive() && buttonIcons != 3 ){
             QColor color;
             if( type() == DecorationButtonType::Close ) {
-                if(s){ color.setRgb(colorClose);
-                } else { color = customCloseColor; }
+                if(c->isCloseable() ){
+                    if(s){ color.setRgb(colorClose);
+                    } else { color = customCloseColor; }
+                }
             } else if( type() == DecorationButtonType::Maximize ) {
-                if(s){ color.setRgb(colorMaximize);
-                } else { color = customMaxColor; }
+                if(c->isMaximizeable() ){
+                    if(s){ color.setRgb(colorMaximize);
+                    } else { color = customMaxColor; }
+                }
             } else if( type() == DecorationButtonType::Minimize ) {
-                if(s){ color.setRgb(colorMinimize);
-                } else { color = customMinColor; }
+                if(c->isMinimizeable() ){
+                    if(s){ color.setRgb(colorMinimize);
+                    } else { color = customMinColor; }
+                }
             } else if( type() == DecorationButtonType::Shade ) {
                 if(s){ color.setRgb(colorOther);
                 } else { color = customShadeColor; }
@@ -520,18 +499,36 @@ namespace Hello
                 if(s){ color.setRgb(colorOther);
                 } else { color = customOtherColor; }
             }
-            return KColorUtils::mix( color, color.lighter(60), m_opacity );
+            if( !s ) {
+                int y = (0.2126*color.red())+(0.7152*color.green())+(0.0722*color.blue());
+                if ( y > 128 ) { return color.lighter(40); 
+                } else if ( y == 0 ) { return Qt::white;
+                } else { return color.lighter(240); }
+            } else { return color.lighter(40); }
 
-        } 
-        // else if( isHovered() ) {
+        } else if ( c->isActive() && buttonIcons == 3 ){
 
-        //     return QColor(colorSymbol);
+            QColor color;
+            color = d->titleBarColor();
+            int y = (0.2126*color.red())+(0.7152*color.green())+(0.0722*color.blue());
+            QColor iconColor ( f ? Qt::white : y >= 128 ? color.lighter(40) : Qt::white );
+            return iconColor;
 
-        // } 
-        else {
+        } else if ( !c->isActive() && buttonIcons == 3) {
+    
+            QColor color;
+            color = d->titleBarColor();
+            int y = (0.2126*color.red())+(0.7152*color.green())+(0.0722*color.blue());
+            QColor newColor ( f ? Qt::white : y > 128 ? color.lighter(40) : Qt::white );
+            return KColorUtils::mix(
+                f ? color.lighter(140) : y > 128 ? newColor.lighter(140) : color.lighter(140),
+                Qt::white,
+                m_opacity );
 
-            return backgroundColor();
-
+        } else {
+            QColor color;
+            color = d->titleBarColor();
+            return color.lighter(60);
         }
 
     }
@@ -691,11 +688,34 @@ namespace Hello
     }
 
     //__________________________________________________________________
-    void Button::updateAnimationState( bool hovered )
+    void Button::updateAnimationState()
     {
 
         auto d = qobject_cast<Decoration*>(decoration());
-        if( !(d && d->internalSettings()->animationsEnabled() ) ) return;
+        if( !d ) return;
+
+        const int buttonIcons = d->internalSettings()->buttonIconsBox();
+        const bool hoverIcons = buttonIcons == 0 || buttonIcons == 1;
+        const bool hovered = buttonIcons == 1 ? ( isHovered() || d->buttonHovered() ) : isHovered();
+        if( hovered == m_animationHovered ) return;
+        m_animationHovered = hovered;
+
+        if( !d->internalSettings()->animationsEnabled() ) return;
+
+        if( hoverIcons ) {
+            /*
+            the icon appears at once and fades out: always fade from the fully shown icon, also
+            after a hover shorter than the animation, so all buttons fade the same way and in step
+            */
+            m_animation->stop();
+            if( hovered ) {
+                setOpacity( 1.0 );
+            } else {
+                m_animation->setDirection( QPropertyAnimation::Backward );
+                m_animation->start();
+            }
+            return;
+        }
 
         m_animation->setDirection( hovered ? QPropertyAnimation::Forward : QPropertyAnimation::Backward );
         if( m_animation->state() != QPropertyAnimation::Running ) m_animation->start();
