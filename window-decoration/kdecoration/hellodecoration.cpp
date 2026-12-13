@@ -299,6 +299,14 @@ namespace Hello
     }
 
     //________________________________________________________________
+    QColor Decoration::schemeWindowColor() const
+    { return window()->palette().color( QPalette::Window ); }
+
+    //________________________________________________________________
+    QColor Decoration::schemeViewColor() const
+    { return window()->palette().color( QPalette::Base ); }
+
+    //________________________________________________________________
     void Decoration::setSampledTitleBarColor( const QColor &color )
     {
         if( m_sampledTitleBarColor == color ) return;

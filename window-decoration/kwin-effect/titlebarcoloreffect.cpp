@@ -31,6 +31,7 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace
 {
@@ -49,6 +50,31 @@ namespace
 
     // below this (premultiplied) alpha the window has not drawn anything there
     constexpr int s_minAlpha = 16;
+
+    /*
+    A sidebar in the color scheme's view background can reach up to the titlebar while the rest
+    of the window has a toolbar: when the sample is the view background, look further right, at
+    these fractions of the window width, for the color scheme's window background (the color of
+    toolbars).
+    */
+    constexpr qreal s_toolbarSamples[] = { 0.3, 0.5, 0.7, 0.9 };
+    // how far a channel may be off and still match a color scheme color
+    constexpr int s_matchTolerance = 2;
+
+    bool sameColor( const QColor &a, const QColor &b )
+    {
+        return std::abs( a.red() - b.red() ) <= s_matchTolerance
+            && std::abs( a.green() - b.green() ) <= s_matchTolerance
+            && std::abs( a.blue() - b.blue() ) <= s_matchTolerance;
+    }
+
+    // a color the decoration takes from the window's color scheme: invalid if it does not know it
+    QColor schemeColor( KDecoration3::Decoration *decoration, const char *method )
+    {
+        QColor color;
+        QMetaObject::invokeMethod( decoration, method, Qt::DirectConnection, Q_RETURN_ARG( QColor, color ) );
+        return color;
+    }
 
     bool isHelloDecoration( const KDecoration3::Decoration *decoration )
     { return decoration && decoration->inherits( "Hello::Decoration" ); }
@@ -282,23 +308,53 @@ namespace Hello
         const qreal y = client.y() + s_sampleY;
 
         /*
-        Render the 3x3 logical pixels around the point at scale 1, aligned to whole logical pixels,
-        and take the one in the middle. Rendering just that one pixel at the output scale reads
-        nothing at all for some windows at a fractional scale (a Qt widgets dialog at 1.25 did).
+        Render a strip 3 logical pixels high across the window contents, centred on the sample row,
+        at scale 1 and aligned to whole logical pixels, and read its middle row. Rendering just the
+        sample pixel at the output scale reads nothing at all for some windows at a fractional scale
+        (a Qt widgets dialog at 1.25 did).
         */
-        const QPoint origin( qFloor( x ) - 1, qFloor( y ) - 1 );
-        const QImage image = renderContents( effectWindow, KWin::RectF( origin.x(), origin.y(), 3, 3 ), 1.0, QSize( 3, 3 ) );
-        if( image.isNull() ) return QColor();
+        const int left = qFloor( client.x() );
+        const int width = qCeil( client.x() + client.width() ) - left;
+        const QImage strip = renderContents( effectWindow, KWin::RectF( left, qFloor( y ) - 1, width, 3 ), 1.0, QSize( width, 3 ) );
+        if( strip.isNull() ) return QColor();
 
-        const uchar *pixel = image.constScanLine( 1 ) + 4;
-        const int r = pixel[0], g = pixel[1], b = pixel[2], a = pixel[3];
+        const auto colorAt = [&strip, left]( qreal globalX ) -> QColor
+        {
+            const int column = std::clamp( qFloor( globalX ) - left, 0, strip.width() - 1 );
+            const uchar *pixel = strip.constScanLine( 1 ) + 4*column;
+            const int a = pixel[3];
 
-        // below this alpha the window has not drawn anything there
-        if( a < s_minAlpha ) return QColor();
+            // below this alpha the window has not drawn anything there
+            if( a < s_minAlpha ) return QColor();
 
-        // the titlebar itself is opaque, so a translucent window just gives its color: undo the premultiplied alpha
-        const auto unpremultiply = [a]( int value ) { return std::clamp( value*255/a, 0, 255 ); };
-        return QColor( unpremultiply( r ), unpremultiply( g ), unpremultiply( b ) );
+            // the titlebar itself is opaque, so a translucent window just gives its color: undo the premultiplied alpha
+            const auto unpremultiply = [a]( int value ) { return std::clamp( value*255/a, 0, 255 ); };
+            return QColor( unpremultiply( pixel[0] ), unpremultiply( pixel[1] ), unpremultiply( pixel[2] ) );
+        };
+
+        const QColor color = colorAt( x );
+        if( !color.isValid() ) return color;
+
+        /*
+        The view background: either a sidebar that reaches up to the titlebar, or a window that is
+        a view all along (a canvas, a document, a web page). Only when the color scheme's window
+        background shows up further right is it a toolbar next to a sidebar, and the titlebar takes
+        the toolbar color.
+        */
+        KDecoration3::Decoration *decoration = effectWindow->decoration();
+        const QColor viewColor = schemeColor( decoration, "schemeViewColor" );
+        if( !viewColor.isValid() || !sameColor( color, viewColor ) ) return color;
+
+        const QColor windowColor = schemeColor( decoration, "schemeWindowColor" );
+        if( !windowColor.isValid() || sameColor( windowColor, viewColor ) ) return color;
+
+        for( const qreal fraction : s_toolbarSamples )
+        {
+            const QColor toolbar = colorAt( client.x() + fraction*client.width() );
+            if( toolbar.isValid() && sameColor( toolbar, windowColor ) ) return toolbar;
+        }
+
+        return color;
     }
 
 }

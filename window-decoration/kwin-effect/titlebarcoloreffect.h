@@ -28,10 +28,13 @@ namespace Hello
     links against the other:
       - Hello::Decoration::wantsSampledTitleBarColor() -> bool
       - Hello::Decoration::setSampledTitleBarColor(QColor)
+      - Hello::Decoration::schemeWindowColor() -> QColor
+      - Hello::Decoration::schemeViewColor() -> QColor
       - Hello::Decoration::sampledTitleBarColorRequested() signal, to sample again
 
-    Sampling renders a single pixel of the window into a tiny offscreen texture and
-    reads it back. It happens when the window is added, before its first frame is painted,
+    Sampling renders a thin strip along the top of the window contents into a small offscreen
+    texture and reads it back: the color 20px from the left, unless that is a sidebar next
+    to a toolbar (see readColor()). It happens when the window is added, before its first frame is painted,
     and once more when the window has settled (or after the decoration asked for it),
     never while painting the screen.
     */

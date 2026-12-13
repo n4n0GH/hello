@@ -112,6 +112,11 @@ namespace Hello
         //@{
         Q_INVOKABLE bool wantsSampledTitleBarColor() const;
         Q_INVOKABLE void setSampledTitleBarColor( const QColor &color );
+
+        //* the color scheme's window background (toolbars) and view background (sidebars, lists),
+        //* to recognize a toolbar next to a sidebar that reaches up to the titlebar
+        Q_INVOKABLE QColor schemeWindowColor() const;
+        Q_INVOKABLE QColor schemeViewColor() const;
         //@}
 
         //*@name maximization modes
