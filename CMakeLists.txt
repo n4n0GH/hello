@@ -7,6 +7,7 @@ set(KF6_MIN_VERSION "6.0.0")
 option(WITH_COLOR_SCHEME      "Install the color schemes"          ON)
 option(WITH_PLASMA_THEME      "Install the Plasma themes"          ON)
 option(WITH_WINDOW_DECORATION "Build the KWin window decoration"   ON)
+option(WITH_ICONS             "Install the icons"                  ON)
 # The application style (kstyle/) was never finished and is still Qt5 code;
 # it is not part of the build. The old kwin-effects/ shader was dropped in
 # favour of KDE-Rounded-Corners, see README.md.
@@ -34,6 +35,10 @@ endif()
 
 if(WITH_WINDOW_DECORATION)
   add_subdirectory(window-decoration)
+endif()
+
+if(WITH_ICONS)
+  add_subdirectory(icons)
 endif()
 
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

@@ -49,6 +49,10 @@ cmake --build "$HERE/build" -j"$(nproc)"
 
 say "Installing hello"
 as_root cmake --install "$HERE/build"
+# let the icon pickers find the new icons right away
+if [ -z "${DESTDIR:-}" ] && command -v gtk-update-icon-cache >/dev/null; then
+    as_root gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+fi
 
 # ---------------------------------------------------------------- rounded corners effect
 build_corners() {
