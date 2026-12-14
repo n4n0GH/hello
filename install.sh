@@ -1,128 +1,602 @@
 #!/usr/bin/env bash
 #
-# Build and install hello. for Plasma 6, and (re)build the KDE-Rounded-Corners
-# KWin effect that replaces the old helloshaders effect.
+# Installs hello. for Plasma 6, and the KDE-Rounded-Corners KWin effect hello rounds the
+# windows with. Builds this checkout, or the latest release when the script runs on its own:
 #
-#   ./install.sh                    build + install hello and the corners effect
-#   ./install.sh --apply dark       ...and switch decoration, colors and Plasma style to hello dark
-#   ./install.sh --apply light      ...same, light variant
-#   ./install.sh --no-corners       leave the rounded corners effect alone
-#   ./install.sh --corners-dir DIR  KDE-Rounded-Corners checkout (default: ~/Development/KDE-Rounded-Corners)
+#   bash <(curl -fsSL https://raw.githubusercontent.com/n4n0GH/hello/master/install.sh)
 #
-# Set DESTDIR to do a staged install without sudo (nothing is applied or reloaded then).
+# Run it without options for a menu, see ./install.sh --help for the rest. The look goes back
+# to the hello install-tool, which got its base from the arc-kde script of the Papirus team.
 
 set -euo pipefail
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CORNERS_DIR="${CORNERS_DIR:-$HOME/Development/KDE-Rounded-Corners}"
-WITH_CORNERS=1
+REPO="n4n0GH/hello"
+CORNERS_REPO="https://github.com/matinlotfali/KDE-Rounded-Corners"
+
+: "${PREFIX:=/usr}"
+: "${CORNERS_DIR:=$HOME/Development/KDE-Rounded-Corners}"
+
+PARTS=(decoration colors plasma icons corners)
+declare -A LABEL=(
+    [decoration]="Window decoration, with its titlebar color effect and window menu entry"
+    [colors]="Color schemes"
+    [plasma]="Plasma styles"
+    [icons]="Icons"
+    [corners]="Rounded corners effect (KDE-Rounded-Corners)"
+)
+declare -A NAME=(
+    [decoration]="window decoration"
+    [colors]="color schemes"
+    [plasma]="Plasma styles"
+    [icons]="icons"
+)
+declare -A WANT=()
+
+ACTION=""        # install, uninstall, or "" for the menu
 APPLY=""
+ASSUME_YES=0
+VERBOSE=0
+NO_CORNERS=0
+
+STATE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/hello"
+MANIFEST="$STATE_DIR/installed-files.txt"
+LOG="${XDG_CACHE_HOME:-$HOME/.cache}/hello-install.log"
+
+# ------------------------------------------------------------------ looks
+
+if [ -t 2 ]; then
+    C_GREEN=$'\e[32m' C_YELLOW=$'\e[33m' C_RED=$'\e[31m' C_BOLD=$'\e[1m' C_DIM=$'\e[2m' C_OFF=$'\e[0m'
+    FANCY=1
+else
+    C_GREEN="" C_YELLOW="" C_RED="" C_BOLD="" C_DIM="" C_OFF=""
+    FANCY=0
+fi
+
+VERSION=""
+
+# ascii art because everyone loves ascii art
+_ascii() {
+    cat >&2 <<'EOF'
+
+    ,dPYb,              ,dPYb, ,dPYb,
+    IP'`Yb              IP'`Yb IP'`Yb
+    I8  8I              I8  8I I8  8I
+    I8  8'              I8  8' I8  8'
+    I8 dPgg,    ,ggg,   I8 dP  I8 dP    ,ggggg,
+    I8dP" "8I  i8" "8i  I8dP   I8dP    dP"  "Y8ggg
+    I8P    I8  I8, ,8I  I8P    I8P    i8'    ,8I
+    ,d8     I8, `YbadP' ,d8b,_ ,d8b,_ ,d8,   ,d8'  ,gg,
+    88P     `Y8888P"Y8888P'"Y888P'"Y88P"Y8888P"    `YP'
+
+EOF
+    printf '    %sThe complete KDE theme.%s %s\n    https://github.com/%s\n\n' \
+        "$C_BOLD" "$C_OFF" "${VERSION:+${C_DIM}$VERSION${C_OFF}}" "$REPO" >&2
+}
+
+# the width text may take after the 4 columns of a marker, 0 when it isn't a terminal
+_width() {
+    [ "$FANCY" = 1 ] || { echo 0; return; }
+    local columns
+    columns="$(stty size </dev/tty 2>/dev/null | cut -d ' ' -f 2)"
+    [ -n "$columns" ] || columns="$(tput cols 2>/dev/null || echo 80)"
+    echo $(( columns - 4 > 20 ? columns - 4 : 20 ))
+}
+
+# wrap at the terminal's width, at spaces
+_wrap() {
+    local width; width="$(_width)"
+    if [ "$width" -gt 0 ]; then fold -s -w "$width" | sed 's/ *$//'; else cat; fi
+}
+
+# _say marker color text: the text after its 4 column marker, the wrapped lines indented to
+# where the text starts
+_say() {
+    local marker="$1" color="$2" line first=1
+    while IFS= read -r line; do
+        if [ "$first" = 1 ]; then
+            printf '%s%s%s%s\n' "$marker" "$color" "$line" "$C_OFF" >&2
+            first=0
+        else
+            printf '    %s%s%s\n' "$color" "$line" "$C_OFF" >&2
+        fi
+    done < <(printf '%s\n' "$3" | _wrap)
+}
+
+_out() { _say "${C_GREEN}[?]${C_OFF} " "" "$*"; }       # a question
+_inp() { _say "    " "" "$*"; }                         # an answer to pick
+_do()  { _say "${C_YELLOW}[>]${C_OFF} " "" "$*"; }      # what happens now
+_ok()  { _say "${C_GREEN}[✓]${C_OFF} " "" "$*"; }
+_err() { _say "${C_RED}[!]${C_OFF} " "$C_RED" "$*"; }
+
+# a clean screen with the ascii art, between the steps of the menu
+_screen() { if [ "$INTERACTIVE" = 1 ] && [ "$FANCY" = 1 ]; then clear; fi; _ascii; }
+
+# "(Y)es", with the key in bold
+_key() { printf '(%s%s%s)%s' "$C_BOLD" "${1:0:1}" "$C_OFF" "${1:1}"; }
+
+# read one key from the terminal, also when the script itself comes through a pipe
+_read_key() {
+    local key=""
+    read -r -n 1 -p "[\$] " key </dev/tty || true
+    echo >&2
+    printf '%s' "$key" | tr '[:upper:]' '[:lower:]'
+}
+
+# _ask "question": yes or no; yes without a terminal or with --yes
+_ask() {
+    [ "$INTERACTIVE" = 1 ] || return 0
+    _out "$1"
+    while true; do
+        _inp "$(_key Yes)"
+        _inp "$(_key No)"
+        case "$(_read_key)" in
+            y) return 0 ;;
+            n) return 1 ;;
+            *) _err "I'm sorry, but that is not a valid input."; _out "$1" ;;
+        esac
+    done
+}
+
+_usage() {
+    cat <<'EOF'
+Install or update hello. for Plasma 6.
+
+  ./install.sh                     menu: install or update everything, pick the parts, or remove hello
+  ./install.sh --all               install or update everything
+
+Only some parts (they combine, e.g. --decoration --icons):
+  --decoration                     the window decoration, with its titlebar color effect and window menu entry
+  --colors                         the color schemes
+  --plasma-style                   the Plasma styles
+  --icons                          the icons
+  --corners                        the rounded corners effect (KDE-Rounded-Corners)
+  --no-corners                     everything but the rounded corners effect
+
+More:
+  --apply dark|light               afterwards switch decoration, colors and Plasma style to hello
+  --corners-dir DIR                KDE-Rounded-Corners checkout (default: ~/Development/KDE-Rounded-Corners)
+  --uninstall                      remove what this script installed of hello (not the corners effect)
+  -y, --yes                        ask nothing, go with the defaults
+  -v, --verbose                    show the build output, not just the steps
+  -h, --help                       this help
+
+Set DESTDIR for a staged install without sudo (nothing is applied or reloaded then), PREFIX for
+another prefix than /usr, and TAG for the version to download when the script runs outside a
+checkout of hello (the latest release by default).
+EOF
+}
+
+# ------------------------------------------------------------------ options
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --apply)        APPLY="${2:-}"; shift 2 ;;
-        --no-corners)   WITH_CORNERS=0; shift ;;
-        --corners-dir)  CORNERS_DIR="${2:-}"; shift 2 ;;
-        -h|--help)      sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *)              echo "unknown option: $1" >&2; exit 2 ;;
+        --all)            ACTION=install; for p in "${PARTS[@]}"; do WANT[$p]=1; done; shift ;;
+        --decoration)     ACTION=install; WANT[decoration]=1; shift ;;
+        --colors)         ACTION=install; WANT[colors]=1; shift ;;
+        --plasma-style|--plasma-theme)
+                          ACTION=install; WANT[plasma]=1; shift ;;
+        --icons)          ACTION=install; WANT[icons]=1; shift ;;
+        --corners)        ACTION=install; WANT[corners]=1; shift ;;
+        --no-corners)     NO_CORNERS=1; shift ;;
+        --apply)          [ $# -ge 2 ] || { _err "--apply takes 'dark' or 'light'"; exit 2; }
+                          APPLY="$2"; shift 2 ;;
+        --corners-dir)    [ $# -ge 2 ] || { _err "--corners-dir takes a directory"; exit 2; }
+                          CORNERS_DIR="$2"; shift 2 ;;
+        --uninstall)      ACTION=uninstall; shift ;;
+        -y|--yes)         ASSUME_YES=1; shift ;;
+        -v|--verbose)     VERBOSE=1; shift ;;
+        -h|--help)        _usage; exit 0 ;;
+        *)                _err "unknown option: $1"; _usage >&2; exit 2 ;;
     esac
 done
 
-case "$APPLY" in ""|dark|light) ;; *) echo "--apply takes 'dark' or 'light'" >&2; exit 2 ;; esac
+case "$APPLY" in ""|dark|light) ;; *) _err "--apply takes 'dark' or 'light'"; exit 2 ;; esac
 
-say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+# questions need a terminal; without one, or with --yes, the defaults are taken
+INTERACTIVE=0
+if [ "$ASSUME_YES" = 0 ] && { : </dev/tty; } 2>/dev/null; then INTERACTIVE=1; fi
 
-# root is only needed for the real install into /usr
+_want_all() {
+    local p
+    for p in "${PARTS[@]}"; do WANT[$p]=1; done
+    if [ "$NO_CORNERS" = 1 ]; then unset 'WANT[corners]'; fi
+}
+
+# without a menu and without parts picked: everything
+if [ -z "$ACTION" ] && { [ "$INTERACTIVE" = 0 ] || [ "$NO_CORNERS" = 1 ] || [ -n "$APPLY" ]; }; then ACTION=install; fi
+if [ "$ACTION" = install ] && [ ${#WANT[@]} -eq 0 ]; then _want_all; fi
+if [ "$NO_CORNERS" = 1 ]; then unset 'WANT[corners]'; fi
+
+_wants() { [ -n "${WANT[$1]:-}" ]; }
+
+# whether any part of this repository (rather than the corners effect) is picked
+_wants_hello() { _wants decoration || _wants colors || _wants plasma || _wants icons; }
+
+# ------------------------------------------------------------------ running things
+
+KEEPALIVE=""
+TEMP_DIR=""
+_cleanup() {
+    if [ -n "$KEEPALIVE" ]; then kill "$KEEPALIVE" 2>/dev/null || true; fi
+    if [ -n "$TEMP_DIR" ]; then rm -rf "$TEMP_DIR"; fi
+}
+trap _cleanup EXIT
+
+mkdir -p "$(dirname "$LOG")"
+: >"$LOG"
+
+# _run "what happens" command...: a spinner while it runs, its output in the log
+_run() {
+    local message="$1"; shift
+    printf '\n==> %s\n' "$message" >>"$LOG"
+
+    if [ "$VERBOSE" = 1 ]; then
+        _do "$message"
+        "$@" 2>&1 | tee -a "$LOG" >&2 || { _err "$message failed, the output is in $LOG"; exit 1; }
+        return 0
+    fi
+
+    if [ "$FANCY" = 0 ]; then
+        _do "$message"
+        "$@" >>"$LOG" 2>&1 || { tail -n 30 "$LOG" >&2; _err "$message failed, the whole output is in $LOG"; exit 1; }
+        return 0
+    fi
+
+    "$@" >>"$LOG" 2>&1 &
+    local pid=$! i=0
+    local frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+    while kill -0 "$pid" 2>/dev/null; do
+        printf '\r%s[%s]%s %s ' "$C_YELLOW" "${frames[i++ % ${#frames[@]}]}" "$C_OFF" "$message" >&2
+        sleep 0.1
+    done
+    printf '\r\e[K' >&2
+    if wait "$pid"; then
+        _ok "$message"
+    else
+        _err "$message failed:"
+        tail -n 30 "$LOG" | _wrap | sed 's/^/    /' >&2
+        _err "The whole output is in $LOG"
+        exit 1
+    fi
+}
+
+# root is only needed for the real install into the prefix
 if [ -n "${DESTDIR:-}" ]; then
     as_root() { "$@"; }
 else
     as_root() { sudo "$@"; }
 fi
 
-# ---------------------------------------------------------------- hello
-say "Building hello"
-cmake -S "$HERE" -B "$HERE/build" \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX=/usr \
-    -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
-cmake --build "$HERE/build" -j"$(nproc)"
-
-say "Installing hello"
-as_root cmake --install "$HERE/build"
-# let the icon pickers find the new icons right away
-if [ -z "${DESTDIR:-}" ] && command -v gtk-update-icon-cache >/dev/null; then
-    as_root gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
-fi
-
-# ---------------------------------------------------------------- rounded corners effect
-build_corners() {
-    cmake -S "$CORNERS_DIR" -B "$CORNERS_DIR/build" && cmake --build "$CORNERS_DIR/build" -j"$(nproc)"
+# ask for the password once, up front, and keep sudo from asking again in the middle of a step
+_get_root() {
+    if [ -n "${DESTDIR:-}" ] || [ -n "$KEEPALIVE" ]; then return 0; fi
+    if [ "$INTERACTIVE" = 1 ]; then
+        _do "Your root password is needed to install into '$PREFIX'. If you don't feel comfortable sharing it, open this script in any text editor and look at what it does first."
+        if ! _ask "Do you want to continue?"; then _do "Exiting ..."; exit 0; fi
+    fi
+    sudo -v
+    ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done ) &
+    KEEPALIVE=$!
 }
 
-if [ "$WITH_CORNERS" = 1 ]; then
-    if [ ! -f "$CORNERS_DIR/CMakeLists.txt" ]; then
-        say "KDE-Rounded-Corners not found in $CORNERS_DIR, skipping it"
-        echo "hello still rounds the window corners through KWin itself."
-        echo "Get the effect with: git clone https://github.com/matinlotfali/KDE-Rounded-Corners \"$CORNERS_DIR\""
+qdbus_bin="$(command -v qdbus6 || command -v qdbus-qt6 || command -v qdbus || true)"
+_kwin_call() { if [ -n "$qdbus_bin" ]; then "$qdbus_bin" org.kde.KWin "$@" >/dev/null 2>&1 || true; fi; }
+
+_update_icon_cache() {
+    if command -v gtk-update-icon-cache >/dev/null; then
+        as_root gtk-update-icon-cache -q -t -f "$PREFIX/share/icons/hicolor" >/dev/null 2>&1 || true
+    fi
+}
+
+# ------------------------------------------------------------------ the source
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+SRC=""
+
+_is_hello() { [ -f "$1/CMakeLists.txt" ] && grep -q '^project(hello ' "$1/CMakeLists.txt"; }
+
+_version_of() { sed -n 's/^project(hello VERSION \([0-9.]*\).*/\1/p' "$1/CMakeLists.txt"; }
+
+# a checkout next to the script, or else download the latest release
+_find_source() {
+    if _is_hello "$HERE"; then
+        SRC="$HERE"
+    elif _is_hello "$PWD"; then
+        SRC="$PWD"
     else
-        say "Building KDE-Rounded-Corners in $CORNERS_DIR"
-        if ! build_corners; then
-            # an old checkout usually just needs the fixes for the current KWin
-            if git -C "$CORNERS_DIR" diff --quiet 2>/dev/null && git -C "$CORNERS_DIR" diff --cached --quiet 2>/dev/null; then
-                say "Build failed, updating the checkout (git pull --ff-only) and retrying"
-                git -C "$CORNERS_DIR" pull --ff-only
-                rm -rf "$CORNERS_DIR/build"
-                build_corners
+        command -v curl >/dev/null || { _err "curl is needed to download hello."; exit 1; }
+        local tag="${TAG:-}"
+        if [ -z "$tag" ]; then
+            tag="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
+                | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1 || true)"
+        fi
+        tag="${tag:-master}"
+        TEMP_DIR="$(mktemp -d)"
+        _run "Getting hello $tag from GitHub" \
+            bash -c 'curl -fsSL "$1" | tar -xz -C "$2"' _ "https://github.com/$REPO/archive/$tag.tar.gz" "$TEMP_DIR"
+        SRC="$(find "$TEMP_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+        _is_hello "$SRC" || { _err "The download does not look like hello."; exit 1; }
+    fi
+    VERSION="$(_version_of "$SRC")"
+}
+
+# ------------------------------------------------------------------ dependencies
+
+# the build dependencies on openSUSE, and the optional ones
+SUSE_ANY=(cmake make gcc-c++ kf6-extra-cmake-modules)
+SUSE_DECORATION=(qt6-base-devel kdecoration6-devel kf6-kcolorscheme-devel kf6-kconfig-devel kf6-kcoreaddons-devel
+    kf6-kguiaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kwidgetsaddons-devel)
+SUSE_OPTIONAL=(kwin6-devel)
+
+_check_dependencies() {
+    if grep -qiE '^ID(_LIKE)?=.*suse' /etc/os-release 2>/dev/null && command -v rpm >/dev/null; then
+        local wanted=("${SUSE_ANY[@]}") packages=() optional=() p
+        if _wants decoration; then wanted+=("${SUSE_DECORATION[@]}"); fi
+        for p in "${wanted[@]}"; do rpm -q "$p" >/dev/null 2>&1 || packages+=("$p"); done
+        if _wants decoration; then
+            for p in "${SUSE_OPTIONAL[@]}"; do rpm -q "$p" >/dev/null 2>&1 || optional+=("$p"); done
+        fi
+
+        if [ ${#optional[@]} -gt 0 ]; then
+            _do "Without ${optional[*]}, the titlebar can't take the color of the window contents."
+            if [ "$INTERACTIVE" = 1 ] && _ask "Install ${optional[*]} too?"; then packages+=("${optional[@]}"); fi
+        fi
+        if [ ${#packages[@]} -gt 0 ]; then
+            if [ "$INTERACTIVE" = 1 ] && _ask "hello needs ${packages[*]} to build. Install them with zypper?"; then
+                sudo zypper install --no-recommends "${packages[@]}"
             else
-                echo "KDE-Rounded-Corners failed to build and has local changes, not touching it." >&2
+                _err "hello needs these packages to build: ${packages[*]}"
+                _err "Install them with: sudo zypper install ${packages[*]}"
                 exit 1
             fi
         fi
-        say "Installing KDE-Rounded-Corners"
-        as_root cmake --install "$CORNERS_DIR/build"
+    elif _wants decoration; then
+        _do "The build dependencies can't be checked on your system: if the build fails, the README lists them."
     fi
-fi
 
-[ -n "${DESTDIR:-}" ] && { say "Staged install into $DESTDIR done"; exit 0; }
+    local tool
+    for tool in cmake make; do command -v "$tool" >/dev/null || { _err "$tool is needed to build hello."; exit 1; }; done
+    command -v c++ >/dev/null || command -v g++ >/dev/null || command -v clang++ >/dev/null \
+        || { _err "A C++ compiler is needed to build hello."; exit 1; }
+}
 
-# ---------------------------------------------------------------- activate
-qdbus_bin="$(command -v qdbus6 || command -v qdbus-qt6 || command -v qdbus || true)"
-kwin_call() { [ -n "$qdbus_bin" ] && "$qdbus_bin" org.kde.KWin "$@" >/dev/null 2>&1 || true; }
+# ------------------------------------------------------------------ installing
 
-if [ -n "$APPLY" ]; then
-    say "Applying hello $APPLY"
-    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.hello
-    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme hello
-    if [ "$APPLY" = dark ]; then
-        plasma-apply-colorscheme HelloDark || true
-        plasma-apply-desktoptheme hellodark || true
+_onoff() { if _wants "$1"; then echo ON; else echo OFF; fi; }
+
+_install_hello() {
+    local build="$SRC/build" names=() p
+    for p in decoration colors plasma icons; do if _wants "$p"; then names+=("${NAME[$p]}"); fi; done
+
+    _run "Configuring hello${VERSION:+ $VERSION}" cmake -S "$SRC" -B "$build" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+        -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
+        -DWITH_WINDOW_DECORATION="$(_onoff decoration)" \
+        -DWITH_COLOR_SCHEME="$(_onoff colors)" \
+        -DWITH_PLASMA_THEME="$(_onoff plasma)" \
+        -DWITH_ICONS="$(_onoff icons)"
+    _run "Building hello" cmake --build "$build" -j"$(nproc)"
+    _get_root
+    local list; list="$(printf '%s, ' "${names[@]}")"
+    _run "Installing the ${list%, }" as_root cmake --install "$build"
+
+    # what got installed, for --uninstall: each install only lists the parts it installed
+    if [ -z "${DESTDIR:-}" ] && [ -f "$build/install_manifest.txt" ]; then
+        mkdir -p "$STATE_DIR"
+        touch "$MANIFEST"
+        sort -u "$build/install_manifest.txt" "$MANIFEST" -o "$MANIFEST"
+    fi
+}
+
+# get KDE-Rounded-Corners when it isn't there: false when it stays missing
+_get_corners() {
+    [ -f "$CORNERS_DIR/CMakeLists.txt" ] && return 0
+    # asked for on its own with --yes, or picked in the menu
+    if { [ "$ASSUME_YES" = 1 ] && [ ${#WANT[@]} -eq 1 ]; } \
+        || { [ "$INTERACTIVE" = 1 ] && _ask "KDE-Rounded-Corners isn't in $CORNERS_DIR. Get it from GitHub?"; }; then
+        command -v git >/dev/null || { _err "git is needed to get KDE-Rounded-Corners."; exit 1; }
+        _run "Getting KDE-Rounded-Corners" git clone "$CORNERS_REPO" "$CORNERS_DIR"
+        return 0
+    fi
+    _do "KDE-Rounded-Corners not found in $CORNERS_DIR, skipping it."
+    _inp "hello still rounds the window corners through KWin itself."
+    _inp "Get the effect with: git clone $CORNERS_REPO \"$CORNERS_DIR\""
+    return 1
+}
+
+_build_corners() {
+    cmake -S "$CORNERS_DIR" -B "$CORNERS_DIR/build" -DCMAKE_BUILD_TYPE=Release && cmake --build "$CORNERS_DIR/build" -j"$(nproc)"
+}
+
+# an old checkout usually just needs the fixes for the current KWin
+_build_corners_or_update() {
+    _build_corners && return 0
+    if git -C "$CORNERS_DIR" diff --quiet 2>/dev/null && git -C "$CORNERS_DIR" diff --cached --quiet 2>/dev/null; then
+        printf '\n==> Build failed, updating the checkout (git pull --ff-only) and retrying\n'
+        git -C "$CORNERS_DIR" pull --ff-only
+        rm -rf "$CORNERS_DIR/build"
+        _build_corners
     else
-        plasma-apply-colorscheme HelloLight || true
-        plasma-apply-desktoptheme hellolight || true
+        printf '\nKDE-Rounded-Corners failed to build and has local changes, not touching it.\n'
+        return 1
     fi
-fi
+}
 
-kwin_call /KWin reconfigure
-# "hello. Window Settings…" in the window menu, reloaded to pick up a new version; the session
-# bus starts its helper, so let the bus see the helper's service file
-[ -n "$qdbus_bin" ] && "$qdbus_bin" org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ReloadConfig >/dev/null 2>&1 || true
-kwin_call /Scripting unloadScript hellowindowsettings
-kwin_call /Scripting start
-# titlebar color effect of the decoration, reloaded to pick up a rebuilt version
-kwin_call /Effects unloadEffect hellotitlebarcolor
-kwin_call /Effects loadEffect hellotitlebarcolor
-if [ "$WITH_CORNERS" = 1 ] && [ -f "$CORNERS_DIR/CMakeLists.txt" ]; then
-    kwin_call /Effects unloadEffect kwin4_effect_shapecorners
-    kwin_call /Effects loadEffect kwin4_effect_shapecorners
-fi
+_install_corners() {
+    if ! _get_corners; then unset 'WANT[corners]'; return 0; fi
+    _run "Building KDE-Rounded-Corners" _build_corners_or_update
+    _get_root
+    _run "Installing KDE-Rounded-Corners" as_root cmake --install "$CORNERS_DIR/build"
+}
 
-say "Done"
-if [ -z "$APPLY" ]; then
-    cat <<'EOF'
-Nothing was switched over. Pick the pieces in System Settings:
-  Colors & Themes > Window Decorations > hello   (pencil icon opens its settings)
-  Colors & Themes > Colors                > HelloDark / HelloLight
-  Colors & Themes > Plasma Style          > hello dark / hello light
-or run this script again with --apply dark|light.
+# the menu asks which look to switch to, when a part of it was installed
+_ask_apply() {
+    if [ "$INTERACTIVE" = 0 ] || [ -n "$APPLY" ] || [ -n "${DESTDIR:-}" ]; then return 0; fi
+    _wants decoration || _wants colors || _wants plasma || return 0
+    local question="Switch decoration, colors and Plasma style to hello now?"
+    _out "$question"
+    while true; do
+        _inp "$(_key Dark)"
+        _inp "$(_key Light)"
+        _inp "$(_key "No, keep what I have")"
+        case "$(_read_key)" in
+            d) APPLY=dark; return 0 ;;
+            l) APPLY=light; return 0 ;;
+            n) return 0 ;;
+            *) _err "I'm sorry, but that is not a valid input."; _out "$question" ;;
+        esac
+    done
+}
+
+# have the running session pick up what was installed
+_activate() {
+    if _wants icons && [ -z "${DESTDIR:-}" ]; then
+        # let the icon pickers find the new icons right away
+        _update_icon_cache
+    fi
+
+    [ -z "${DESTDIR:-}" ] || return 0
+
+    if [ -n "$APPLY" ]; then
+        _do "Switching to hello $APPLY ..."
+        kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.hello
+        kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme hello
+        if [ "$APPLY" = dark ]; then
+            plasma-apply-colorscheme HelloDark >/dev/null 2>&1 || true
+            plasma-apply-desktoptheme hellodark >/dev/null 2>&1 || true
+        else
+            plasma-apply-colorscheme HelloLight >/dev/null 2>&1 || true
+            plasma-apply-desktoptheme hellolight >/dev/null 2>&1 || true
+        fi
+    fi
+
+    if _wants decoration || [ -n "$APPLY" ]; then
+        _do "Reloading the window decoration ..."
+        _kwin_call /KWin reconfigure
+        # "hello. Window Settings…" in the window menu, reloaded to pick up a new version; the session
+        # bus starts its helper, so let the bus see the helper's service file
+        if [ -n "$qdbus_bin" ]; then
+            "$qdbus_bin" org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ReloadConfig >/dev/null 2>&1 || true
+        fi
+        _kwin_call /Scripting unloadScript hellowindowsettings
+        _kwin_call /Scripting start
+        # titlebar color effect of the decoration, reloaded to pick up a rebuilt version
+        _kwin_call /Effects unloadEffect hellotitlebarcolor
+        _kwin_call /Effects loadEffect hellotitlebarcolor
+    fi
+    if _wants corners; then
+        _do "Reloading the rounded corners effect ..."
+        _kwin_call /Effects unloadEffect kwin4_effect_shapecorners
+        _kwin_call /Effects loadEffect kwin4_effect_shapecorners
+    fi
+}
+
+_install() {
+    _screen
+    _find_source
+    _check_dependencies
+    if _wants_hello; then _install_hello; fi
+    if _wants corners; then _install_corners; fi
+    _ask_apply
+    _activate
+
+    if [ -n "${DESTDIR:-}" ]; then _ok "Staged install into $DESTDIR done."; return 0; fi
+    _ok "All done, enjoy hello."
+    if [ -z "$APPLY" ] && { _wants decoration || _wants colors || _wants plasma; }; then
+        cat >&2 <<'EOF'
+
+    Nothing was switched over. Pick the pieces in System Settings:
+      Colors & Themes > Window Decorations > hello   (pencil icon opens its settings)
+      Colors & Themes > Colors                > HelloDark / HelloLight
+      Colors & Themes > Plasma Style          > hello dark / hello light
+    or run this script again with --apply dark|light.
 EOF
-fi
+    fi
+    if _wants icons; then
+        _inp "${C_DIM}If an icon picker doesn't show the new icons yet, restart plasmashell.${C_OFF}"
+    fi
+}
+
+# ------------------------------------------------------------------ removing
+
+# removes the files listed in $1, and the folders of hello's own that are empty then (run as root)
+_remove_files() {
+    local file dir
+    while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        if [ -e "$file" ] || [ -L "$file" ]; then rm -f "$file"; fi
+        dir="$(dirname "$file")"
+        while [[ "$dir" == *hello* ]] && rmdir "$dir" 2>/dev/null; do dir="$(dirname "$dir")"; done
+    done <"$1"
+}
+
+_uninstall() {
+    _screen
+    # an install from before the list was kept still has the build's own list
+    if [ ! -s "$MANIFEST" ] && _is_hello "$HERE" && [ -f "$HERE/build/install_manifest.txt" ]; then
+        mkdir -p "$STATE_DIR"
+        sort -u "$HERE/build/install_manifest.txt" -o "$MANIFEST"
+    fi
+    if [ ! -s "$MANIFEST" ]; then
+        _err "There's no list of installed files in $MANIFEST, so there's nothing this script knows to remove."
+        exit 1
+    fi
+
+    _do "This removes the $(wc -l <"$MANIFEST") files hello installed (the rounded corners effect stays)."
+    _do "Switch away from hello's decoration, colors and Plasma style first, or Plasma falls back to its defaults."
+    if ! _ask "Remove hello?"; then _do "Exiting ..."; exit 0; fi
+    _get_root
+
+    _run "Removing hello" as_root bash -c "$(declare -f _remove_files); _remove_files \"\$1\"" _ "$MANIFEST"
+    rm -f "$MANIFEST"
+    rmdir "$STATE_DIR" 2>/dev/null || true
+
+    if [ -z "${DESTDIR:-}" ]; then
+        _update_icon_cache
+        _kwin_call /Effects unloadEffect hellotitlebarcolor
+        _kwin_call /Scripting unloadScript hellowindowsettings
+        _kwin_call /KWin reconfigure
+    fi
+    _ok "hello is gone. Thanks for trying it."
+}
+
+# ------------------------------------------------------------------ menu
+
+_pick_parts() {
+    _screen
+    local p
+    WANT=()
+    for p in "${PARTS[@]}"; do
+        if _ask "${LABEL[$p]}?"; then WANT[$p]=1; fi
+    done
+    if [ ${#WANT[@]} -eq 0 ]; then _do "Nothing picked, exiting ..."; exit 0; fi
+}
+
+_menu() {
+    _screen
+    _out "What do you want to do?"
+    while true; do
+        _inp "$(_key "Install or update hello")"
+        _inp "$(_key "Choose the parts to install or update")"
+        _inp "$(_key "Remove hello")"
+        _inp "$(_key "Quit this script")"
+        case "$(_read_key)" in
+            i) ACTION=install; _want_all; return 0 ;;
+            c) ACTION=install; _pick_parts; return 0 ;;
+            r) ACTION=uninstall; return 0 ;;
+            q) exit 0 ;;
+            *) _screen; _err "I'm sorry, but that is not a valid input."; _out "What do you want to do?" ;;
+        esac
+    done
+}
+
+# ------------------------------------------------------------------ start
+
+if _is_hello "$HERE"; then VERSION="$(_version_of "$HERE")"; fi
+if [ -z "$ACTION" ]; then _menu; fi
+
+case "$ACTION" in
+    install)   _install ;;
+    uninstall) _uninstall ;;
+esac

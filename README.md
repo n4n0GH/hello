@@ -38,13 +38,13 @@ The window menu (right-click the titlebar, or Alt+F3) has an entry "hello. Windo
 
 #### openSUSE Tumbleweed
 ```
-sudo zypper install cmake gcc-c++ kf6-extra-cmake-modules qt6-base-devel kdecoration6-devel kf6-kconfig-devel kf6-kcoreaddons-devel kf6-kguiaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kwidgetsaddons-devel
+sudo zypper install cmake gcc-c++ kf6-extra-cmake-modules qt6-base-devel kdecoration6-devel kf6-kcolorscheme-devel kf6-kconfig-devel kf6-kcoreaddons-devel kf6-kguiaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kwidgetsaddons-devel
 # optional, for "Titlebar Color: match the window contents"
 sudo zypper install kwin6-devel
 ```
 
 #### Everything else
-You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional, they are needed for matching the titlebar color to the window contents. If you figure out the package names for your distribution, please open a pull request.
+You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks ColorScheme, Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional, they are needed for matching the titlebar color to the window contents. If you figure out the package names for your distribution, please open a pull request.
 
 ### Install script
 
@@ -54,14 +54,33 @@ cd hello
 ./install.sh
 ```
 
-This builds and installs hello. into `/usr` (it will ask for your password for that part), then rebuilds and installs KDE-Rounded-Corners from `~/Development/KDE-Rounded-Corners` if you have it there. If that checkout no longer builds against your KWin, it is updated with `git pull --ff-only` and built again.
+Without options the script shows a menu: install or update everything, pick the parts to install or update, or remove hello. It builds hello. and installs it into `/usr` (it asks for your password for that part, once), then rebuilds and installs KDE-Rounded-Corners from `~/Development/KDE-Rounded-Corners`, and offers to get it from GitHub if it isn't there. If that checkout no longer builds against your KWin, it is updated with `git pull --ff-only` and built again. On openSUSE the script checks the build dependencies first and offers to install the missing ones. The build output goes to `~/.cache/hello-install.log`.
+
+Run on its own, outside a checkout, the script downloads the latest release and builds that:
 
 ```
+bash <(curl -fsSL https://raw.githubusercontent.com/n4n0GH/hello/master/install.sh)
+```
+
+Options skip the menu:
+
+```
+./install.sh --all                # install or update everything
+./install.sh --decoration         # only the window decoration (with its titlebar color effect and window menu entry)
+./install.sh --colors             # only the color schemes
+./install.sh --plasma-style       # only the Plasma styles
+./install.sh --icons              # only the icons
+./install.sh --corners            # only the rounded corners effect
+./install.sh --no-corners         # everything but the rounded corners effect
 ./install.sh --apply dark         # also switch decoration, colors and Plasma style to hello dark
 ./install.sh --apply light        # same, light
-./install.sh --no-corners         # leave the rounded corners effect alone
 ./install.sh --corners-dir DIR    # KDE-Rounded-Corners lives somewhere else
+./install.sh --uninstall          # remove hello again
+./install.sh --yes                # ask nothing, go with the defaults
+./install.sh --verbose            # show the build output
 ```
+
+The parts combine, `./install.sh --decoration --icons` updates just those two. See `./install.sh --help` for the rest.
 
 ### Manual Installation
 
@@ -73,13 +92,15 @@ sudo cmake --install build
 
 Then pick the pieces in System Settings under *Colors & Themes*: *Window Decorations*, *Colors* and *Plasma Style*. No need to restart KWin.
 
-Single parts can be left out with `-DWITH_COLOR_SCHEME=OFF`, `-DWITH_PLASMA_THEME=OFF` and `-DWITH_WINDOW_DECORATION=OFF`.
+Single parts can be left out with `-DWITH_COLOR_SCHEME=OFF`, `-DWITH_PLASMA_THEME=OFF`, `-DWITH_WINDOW_DECORATION=OFF` and `-DWITH_ICONS=OFF`.
 
 ### Uninstall
 
 ```
-sudo cmake --build build --target uninstall
+./install.sh --uninstall
 ```
+
+It removes every file the script ever installed of hello. (the list is kept in `~/.local/share/hello/installed-files.txt`), not just the parts of the last install. After a manual installation, `sudo cmake --build build --target uninstall` removes what the last `cmake --install` installed.
 
 ## Donate
 
