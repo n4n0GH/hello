@@ -63,6 +63,17 @@ namespace
     constexpr int s_matchTolerance = 2;
 
     /*
+    A tab bar right below the titlebar can have a highlight line in the highlight color along the
+    top of its current tab. When the sample is colorful, look a little further down, below the
+    line, at these many spots this far apart: when they all show the color scheme's window
+    background, that is the tab bar's color, and the titlebar takes it.
+    */
+    constexpr int s_tabSamples = 2;
+    constexpr int s_tabSampleSpacing = 3;
+    // how far apart the strongest and weakest channels of a colorful color are, at least
+    constexpr int s_colorfulChroma = 40;
+
+    /*
     Toolbars and headers are flat: the strip below the titlebar is one color, or two next to a
     sidebar, plus a separator line here and there. Content that reaches up to the titlebar (a map,
     a picture, a video) has many colors, and anti-aliased edges between them. The strip counts as
@@ -89,6 +100,14 @@ namespace
         // the titlebar itself is opaque, so a translucent window just gives its color: undo the premultiplied alpha
         const auto unpremultiply = [a]( int value ) { return std::clamp( value*255/a, 0, 255 ); };
         return QColor( unpremultiply( pixel[0] ), unpremultiply( pixel[1] ), unpremultiply( pixel[2] ) );
+    }
+
+    // a color rather than a gray
+    bool isColorful( const QColor &color )
+    {
+        const int strongest = std::max( { color.red(), color.green(), color.blue() } );
+        const int weakest = std::min( { color.red(), color.green(), color.blue() } );
+        return strongest - weakest >= s_colorfulChroma;
     }
 
     // whether a row of the strip is a flat band, and `color` one of its main colors (see s_bandColors)
@@ -381,27 +400,52 @@ namespace Hello
         const qreal y = client.y() + s_sampleY;
 
         /*
-        Render a strip 3 logical pixels high across the window contents, centred on the sample row,
-        at scale 1 and aligned to whole logical pixels, and read its middle row. Rendering just the
-        sample pixel at the output scale reads nothing at all for some windows at a fractional scale
-        (a Qt widgets dialog at 1.25 did).
+        Render a strip across the window contents, from a logical pixel above the sample row to one
+        below the lowest tab bar spot (see s_tabSamples), at scale 1 and aligned to whole logical
+        pixels, and read its rows. Rendering just the sample pixel at the output scale reads nothing
+        at all for some windows at a fractional scale (a Qt widgets dialog at 1.25 did).
         */
         const int left = qFloor( client.x() );
         const int width = qCeil( client.x() + client.width() ) - left;
-        const QImage strip = renderContents( effectWindow, KWin::RectF( left, qFloor( y ) - 1, width, 3 ), 1.0, QSize( width, 3 ) );
+        constexpr int sampleRow = 1;
+        const int height = sampleRow + s_tabSamples*s_tabSampleSpacing + 2;
+        const QImage strip = renderContents( effectWindow, KWin::RectF( left, qFloor( y ) - sampleRow, width, height ), 1.0, QSize( width, height ) );
         if( strip.isNull() ) return {};
 
-        const auto colorAt = [&strip, left]( qreal globalX ) -> QColor
+        const auto colorAt = [&strip, left]( qreal globalX, int row ) -> QColor
         {
             const int column = std::clamp( qFloor( globalX ) - left, 0, strip.width() - 1 );
-            return pixelColor( strip.constScanLine( 1 ) + 4*column );
+            return pixelColor( strip.constScanLine( row ) + 4*column );
         };
 
-        const QColor color = colorAt( x );
+        const QColor color = colorAt( x, sampleRow );
         if( !color.isValid() ) return {};
 
+        /*
+        A colorful sample above spots in the color scheme's window background is the highlight
+        line of a tab bar: the titlebar takes the tab bar's color. Checked before the flat band,
+        which a row through highlighted tabs need not be.
+        */
+        KDecoration3::Decoration *decoration = effectWindow->decoration();
+        const QColor windowColor = schemeColor( decoration, "schemeWindowColor" );
+        if( windowColor.isValid() && isColorful( color ) && !sameColor( color, windowColor ) )
+        {
+            QColor below;
+            for( int i = 1; i <= s_tabSamples; ++i )
+            {
+                below = colorAt( x, sampleRow + i*s_tabSampleSpacing );
+                if( !below.isValid() || !sameColor( below, windowColor ) )
+                {
+                    below = QColor();
+                    break;
+                }
+            }
+
+            if( below.isValid() ) return colorReading( below );
+        }
+
         // content rather than a toolbar or a header: the titlebar keeps its usual color
-        if( !isFlatBand( strip, 1, color ) ) return { Reading::Kind::Content, QColor() };
+        if( !isFlatBand( strip, sampleRow, color ) ) return { Reading::Kind::Content, QColor() };
 
         /*
         The view background: either a sidebar that reaches up to the titlebar, or a window that is
@@ -409,16 +453,14 @@ namespace Hello
         background shows up further right is it a toolbar next to a sidebar, and the titlebar takes
         the toolbar color.
         */
-        KDecoration3::Decoration *decoration = effectWindow->decoration();
         const QColor viewColor = schemeColor( decoration, "schemeViewColor" );
         if( !viewColor.isValid() || !sameColor( color, viewColor ) ) return colorReading( color );
 
-        const QColor windowColor = schemeColor( decoration, "schemeWindowColor" );
         if( !windowColor.isValid() || sameColor( windowColor, viewColor ) ) return colorReading( color );
 
         for( const qreal fraction : s_toolbarSamples )
         {
-            const QColor toolbar = colorAt( client.x() + fraction*client.width() );
+            const QColor toolbar = colorAt( client.x() + fraction*client.width(), sampleRow );
             if( toolbar.isValid() && sameColor( toolbar, windowColor ) ) return colorReading( toolbar );
         }
 

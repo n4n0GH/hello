@@ -34,7 +34,7 @@ namespace Hello
 
     Sampling renders a thin strip along the top of the window contents into a small offscreen
     texture and reads it back: the color 20px from the left, unless that is a sidebar next
-    to a toolbar, and nothing when the strip is content rather than a flat band of one or two
+    to a toolbar or the highlight line of a tab bar, and nothing when the strip is content rather than a flat band of one or two
     colors (see readColor()). It happens when the window is added, before its first frame is painted,
     and once more when the window has settled (or after the decoration asked for it),
     never while painting the screen.
