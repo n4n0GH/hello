@@ -473,11 +473,19 @@ namespace Hello
 
         // a new color scheme may be the window's own, and usually changes the window contents too
         updateOwnTitleBarColors();
+        m_sampledPalette = c->palette();
+        m_wantedSample = wantsSampledTitleBarColor();
         connect(c, &KDecoration3::DecoratedWindow::paletteChanged, this,
             [this]()
             {
                 updateOwnTitleBarColors();
-                if( wantsSampledTitleBarColor() ) Q_EMIT sampledTitleBarColorRequested();
+
+                // KWin also tells about a palette that stayed the same
+                const bool wanted = m_wantedSample;
+                m_wantedSample = wantsSampledTitleBarColor();
+                const QPalette palette = window()->palette();
+                if( m_wantedSample && ( !wanted || palette != m_sampledPalette ) ) Q_EMIT sampledTitleBarColorRequested();
+                m_sampledPalette = palette;
             }
         );
 
@@ -604,10 +612,16 @@ namespace Hello
         // shadow
         createShadow();
 
-        // titlebar color taken from the window contents: sample again, the settings
-        // that decide which part of the window is below the titlebar may have changed
-        if( wantsSampledTitleBarColor() ) Q_EMIT sampledTitleBarColorRequested();
-        else m_sampledTitleBarColor = QColor();
+        /*
+        titlebar color taken from the window contents: sample again when it was just switched on, or
+        the borders moved, which decide which part of the window is below the titlebar. KWin reloads
+        the settings for all kinds of changes, often while nothing here changed.
+        */
+        const bool wanted = m_wantedSample;
+        m_wantedSample = wantsSampledTitleBarColor();
+        if( m_wantedSample && ( !wanted || borders() != m_sampledBorders ) ) Q_EMIT sampledTitleBarColorRequested();
+        else if( !m_wantedSample ) m_sampledTitleBarColor = QColor();
+        m_sampledBorders = borders();
         update();
 
     }

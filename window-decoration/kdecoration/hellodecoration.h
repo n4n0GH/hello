@@ -229,6 +229,15 @@ namespace Hello
         //* see updateOwnTitleBarColors()
         bool m_hasOwnTitleBarColors = false;
 
+        /*
+        what the last sample was taken with: a sample is only requested again when these change, not
+        for every palette notification or settings reload (a popover that dims the window then would
+        darken the titlebar)
+        */
+        QPalette m_sampledPalette;
+        QMarginsF m_sampledBorders;
+        bool m_wantedSample = false;
+
         //* fade to a new sampled color: from this color, over the animation's progress (0 to 1)
         QColor m_sampledFadeFrom;
         QVariantAnimation *m_sampledFade;
