@@ -35,6 +35,7 @@
 #include <KDecoration3/DecorationSettings>
 #include <KDecoration3/DecorationShadow>
 
+#include <KColorScheme>
 #include <KConfigGroup>
 #include <KColorUtils>
 #include <KSharedConfig>
@@ -222,6 +223,8 @@ namespace Hello
         {
             return m_internalSettings->customColorSelectEx();
         }
+        // the window's own titlebar colors, from a color scheme the app picked for it
+        else if ( m_hasOwnTitleBarColors ) return schemeTitleBarColor();
         // fading to a color taken from the window contents, or back from one
         else if ( wantsSampledTitleBarColor() && m_sampledFade->state() == QAbstractAnimation::Running )
         {
@@ -249,17 +252,54 @@ namespace Hello
             default:
             case 0:
                 // get titlebar color as specified by the color scheme
-                if( m_animation->state() == QPropertyAnimation::Running )
-                {
-                    return KColorUtils::mix(
-                        c->color( ColorGroup::Inactive, ColorRole::TitleBar ),
-                        c->color( ColorGroup::Active, ColorRole::TitleBar ),
-                        m_opacity );
-                } else return c->color( c->isActive() ? ColorGroup::Active : ColorGroup::Inactive, ColorRole::TitleBar );
+                return schemeTitleBarColor();
             case 1:
                 // use window color as titlebar color
                 return c->palette().color(QPalette::Window);
         }
+    }
+
+    //________________________________________________________________
+    QColor Decoration::schemeTitleBarColor() const
+    {
+        auto c = window();
+        if( m_animation->state() == QPropertyAnimation::Running )
+        {
+            return KColorUtils::mix(
+                c->color( ColorGroup::Inactive, ColorRole::TitleBar ),
+                c->color( ColorGroup::Active, ColorRole::TitleBar ),
+                m_opacity );
+        } else return c->color( c->isActive() ? ColorGroup::Active : ColorGroup::Inactive, ColorRole::TitleBar );
+    }
+
+    //________________________________________________________________
+    void Decoration::updateOwnTitleBarColors()
+    {
+        /*
+        KDecoration does not say whether a window has a color scheme of its own: compare its titlebar
+        color with the desktop's color scheme. KWin takes the titlebar color from the scheme's header
+        colors, or from its window manager colors in older schemes: matching either is the desktop's.
+        Read the desktop's scheme afresh, as this runs when a scheme changes.
+        */
+        const KSharedConfig::Ptr config = KSharedConfig::openConfig( QStringLiteral( "kdeglobals" ) );
+        config->reparseConfiguration();
+        const QColor header = KColorScheme( QPalette::Active, KColorScheme::Header, config ).background().color();
+        const QColor wm = KConfigGroup( config, QStringLiteral( "WM" ) ).readEntry( "activeBackground", QColor() );
+
+        const auto similar = []( const QColor &a, const QColor &b )
+        {
+            return b.isValid()
+                && std::abs( a.red() - b.red() ) <= 1
+                && std::abs( a.green() - b.green() ) <= 1
+                && std::abs( a.blue() - b.blue() ) <= 1;
+        };
+
+        const QColor titleBar = window()->color( ColorGroup::Active, ColorRole::TitleBar );
+        const bool own = titleBar.isValid() && !similar( titleBar, header ) && !similar( titleBar, wm );
+        if( own == m_hasOwnTitleBarColors ) return;
+
+        m_hasOwnTitleBarColors = own;
+        update();
     }
 
     //________________________________________________________________
@@ -283,9 +323,13 @@ namespace Hello
         int y = 0.2126*color.red()+0.7152*color.green()+0.0722*color.blue();
         QColor newFont ( forceBrightFonts() ? brightFont : y > 128 ? color.lighter(40) : brightFont );
         auto c = window();
+
+        // a light or dark font for the titlebar color, unless it is the color scheme's, which has its own font color
+        const bool computedFont = customColorBoxEx()
+            || ( !m_hasOwnTitleBarColors && ( m_internalSettings->matchTitleBarColor() || useSampledTitleBarColor() ) );
         if( m_animation->state() == QPropertyAnimation::Running )
         {
-            if ( m_internalSettings->matchTitleBarColor() || customColorBoxEx() || useSampledTitleBarColor() ){
+            if ( computedFont ){
                 return KColorUtils::mix(
                     forceBrightFonts() ? color.lighter(140) : y > 128 ? newFont.lighter(140) : color.lighter(140),
                     newFont,
@@ -297,7 +341,7 @@ namespace Hello
                     m_opacity );
             }
         } else {
-            if ( m_internalSettings->matchTitleBarColor() || customColorBoxEx() || useSampledTitleBarColor() ){
+            if ( computedFont ){
                 return c->isActive() ? newFont : forceBrightFonts() ? color.lighter(140) : y > 128 ? newFont.lighter(140) : color.lighter(140);
             } else {
                 return  c->color( c->isActive() ? ColorGroup::Active : ColorGroup::Inactive, ColorRole::Foreground );
@@ -310,9 +354,10 @@ namespace Hello
     //________________________________________________________________
     bool Decoration::wantsSampledTitleBarColor() const
     {
-        // a per window color always wins, and there is nothing to color without a titlebar
+        // a per window color always wins, and there is nothing to color without a titlebar;
+        // nor is there for a window with its own titlebar colors
         return m_internalSettings && m_internalSettings->titleBarColorFromWindow()
-            && !m_internalSettings->hideTitleBar() && !customColorBoxEx();
+            && !m_internalSettings->hideTitleBar() && !customColorBoxEx() && !m_hasOwnTitleBarColors;
     }
 
     //________________________________________________________________
@@ -426,10 +471,12 @@ namespace Hello
         connect(c, &KDecoration3::DecoratedWindow::activeChanged, this, &Decoration::recalculateBorders);
         connect(c, &KDecoration3::DecoratedWindow::paletteChanged, this, &Decoration::createShadow);
 
-        // a new color scheme usually changes the window contents too
+        // a new color scheme may be the window's own, and usually changes the window contents too
+        updateOwnTitleBarColors();
         connect(c, &KDecoration3::DecoratedWindow::paletteChanged, this,
             [this]()
             {
+                updateOwnTitleBarColors();
                 if( wantsSampledTitleBarColor() ) Q_EMIT sampledTitleBarColorRequested();
             }
         );

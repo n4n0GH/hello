@@ -24,6 +24,7 @@ target_link_libraries(hellodecoration
         Qt6::Gui
         Qt6::DBus
         KDecoration3::KDecoration
+        KF6::ColorScheme
         KF6::ConfigCore
         KF6::ConfigGui
         KF6::CoreAddons

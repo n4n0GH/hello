@@ -195,6 +195,16 @@ namespace Hello
         //* the titlebar color without a sample: the custom color or the automatic one
         QColor unsampledTitleBarColor() const;
 
+        //* the titlebar color of the window's color scheme, fading between active and inactive
+        QColor schemeTitleBarColor() const;
+
+        /*
+        whether the window has titlebar colors of its own: an app can hand KWin a color scheme
+        for its window (KDE apps do for their color scheme menu, Kite for private windows), and
+        then the titlebar takes that scheme's colors, not a sampled or a custom one
+        */
+        void updateOwnTitleBarColors();
+
         //*@name border size
         //@{
         int borderSize(bool bottom = false) const;
@@ -215,6 +225,9 @@ namespace Hello
 
         //* color of the window contents below the titlebar, invalid until sampled
         QColor m_sampledTitleBarColor;
+
+        //* see updateOwnTitleBarColors()
+        bool m_hasOwnTitleBarColors = false;
 
         //* fade to a new sampled color: from this color, over the animation's progress (0 to 1)
         QColor m_sampledFadeFrom;
