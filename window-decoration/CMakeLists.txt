@@ -13,6 +13,7 @@ include(GenerateExportHeader)
 
 add_subdirectory(libhellocommon)
 add_subdirectory(kdecoration)
+add_subdirectory(kwin-script)
 
 # optional: lets the decoration take the titlebar color from the window contents
 find_package(KWin CONFIG)

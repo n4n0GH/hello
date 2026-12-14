@@ -28,6 +28,10 @@ Under *Effects > Titlebar Color* the decoration settings offer "Match the color 
 
 The effect is only built when the KWin development files are installed, and like KDE-Rounded-Corners it uses KWin's private API, so it has to be rebuilt after every KWin update. `./install.sh` does that too.
 
+### Window specific settings from the window menu
+
+The window menu (right-click the titlebar, or Alt+F3) has an entry "hello. Window Settings…", which opens the window specific overrides for that window: the one that applies to it already, or a new one for its window class. It comes from a small KWin script that is installed and enabled along with the decoration (*Window Management > KWin Scripts > hello. Window Settings*).
+
 ## Installation
 
 ### Build Dependencies

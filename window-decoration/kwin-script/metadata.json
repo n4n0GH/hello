@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "n4n0"
+            }
+        ],
+        "Description": "Adds the window specific settings of the hello. window decoration to the window menu",
+        "EnabledByDefault": true,
+        "Id": "hellowindowsettings",
+        "License": "GPL",
+        "Name": "hello. Window Settings",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

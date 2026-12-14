@@ -99,6 +99,11 @@ if [ -n "$APPLY" ]; then
 fi
 
 kwin_call /KWin reconfigure
+# "hello. Window Settings…" in the window menu, reloaded to pick up a new version; the session
+# bus starts its helper, so let the bus see the helper's service file
+[ -n "$qdbus_bin" ] && "$qdbus_bin" org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ReloadConfig >/dev/null 2>&1 || true
+kwin_call /Scripting unloadScript hellowindowsettings
+kwin_call /Scripting start
 # titlebar color effect of the decoration, reloaded to pick up a rebuilt version
 kwin_call /Effects unloadEffect hellotitlebarcolor
 kwin_call /Effects loadEffect hellotitlebarcolor
