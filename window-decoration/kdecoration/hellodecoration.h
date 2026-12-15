@@ -34,6 +34,7 @@
 #include <QPropertyAnimation>
 #include <QVariantAnimation>
 #include <QVariant>
+#include <QVector4D>
 
 #include <memory>
 
@@ -124,6 +125,21 @@ namespace Hello
         //* to recognize a toolbar next to a sidebar that reaches up to the titlebar
         Q_INVOKABLE QColor schemeWindowColor() const;
         Q_INVOKABLE QColor schemeViewColor() const;
+        //@}
+
+        //*@name highlight line around the window
+        //* drawn by the hellotitlebarcolor KWin effect over the window contents, which a decoration
+        //* cannot paint over: keep the names in sync with kwin-effect/
+        //@{
+
+        //* the color of the line, invalid when there is none
+        Q_INVOKABLE QColor windowHighlightColor() const;
+
+        //* the radii of the window corners: top left, top right, bottom right, bottom left
+        Q_INVOKABLE QVector4D windowCornerRadii() const;
+
+        //* whether the effect draws the line: the decoration then leaves it out
+        Q_INVOKABLE void setWindowHighlightDrawnByEffect( bool drawn );
         //@}
 
         //*@name maximization modes
@@ -228,6 +244,9 @@ namespace Hello
 
         //* see updateOwnTitleBarColors()
         bool m_hasOwnTitleBarColors = false;
+
+        //* see setWindowHighlightDrawnByEffect()
+        bool m_highlightDrawnByEffect = false;
 
         /*
         what the last sample was taken with: a sample is only requested again when these change, not

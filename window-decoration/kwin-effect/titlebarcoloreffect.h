@@ -10,11 +10,14 @@
 #include <QElapsedTimer>
 #include <QHash>
 
+#include <memory>
+
 class QTimer;
 
 namespace KWin
 {
     class EffectWindow;
+    class GLShader;
 }
 
 namespace Hello
@@ -38,6 +41,10 @@ namespace Hello
     colors (see readColor()). It happens when the window is added, before its first frame is painted,
     and once more when the window has settled (or after the decoration asked for it),
     never while painting the screen.
+
+    It also draws the decoration's highlight line around the window, over the window contents, which a
+    decoration cannot paint over: a 1px ring along the window edge, right after KWin has drawn the
+    window (see drawWindow()).
     */
     class TitleBarColorEffect : public KWin::Effect
     {
@@ -49,12 +56,17 @@ namespace Hello
 
         static bool supported();
 
+        bool drawWindow( const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *window,
+            int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data ) override;
+
         private Q_SLOTS:
         void slotWindowAdded( KWin::EffectWindow *window );
         void slotWindowDecorationChanged( KWin::EffectWindow *window );
         void slotWindowDamaged( KWin::EffectWindow *window );
         void slotWindowGone( KWin::EffectWindow *window );
         void slotDecorationRequestedSample();
+        void slotDecorationDamaged();
+        void slotWindowFinishUserMovedResized( KWin::EffectWindow *window );
 
         private:
 
@@ -98,6 +110,25 @@ namespace Hello
         };
 
         QHash<KWin::EffectWindow*, Pending> m_pending;
+
+        //* draw the highlight line of the decoration over the window contents
+        void drawHighlight( const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *window,
+            const KWin::Region &deviceRegion, const KWin::WindowPaintData &data );
+
+        //* whether the line is left out for now, while wobbly windows bend the window
+        bool isBent( KWin::EffectWindow *window ) const;
+
+        //* tell the decoration of a window whether the effect draws its highlight line
+        void handOverHighlight( KWin::EffectWindow *window, bool drawn ) const;
+
+        //* the highlight color each window was last drawn with, to repaint it all when it changes
+        QHash<KWin::EffectWindow*, QColor> m_highlightColors;
+
+        //* when a window last stopped being moved: wobbly windows keep bending it a little longer
+        QHash<KWin::EffectWindow*, QElapsedTimer> m_lastMoved;
+
+        std::unique_ptr<KWin::GLShader> m_highlightShader;
+        bool m_highlightShaderFailed = false;
 
     };
 

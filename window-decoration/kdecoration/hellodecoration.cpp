@@ -814,9 +814,12 @@ namespace Hello
             painter->restore();
         }
 
-        // draw highlight box
-        // TODO: make this behave like the size grip which is drawn above any content inside the window frame
-        if( drawHighlight() ){
+        /*
+        draw highlight box: only on the decoration's own borders, KWin draws the window contents over
+        the rest. The hellotitlebarcolor effect draws it over the window contents all around, when it
+        is loaded (see setWindowHighlightDrawnByEffect()).
+        */
+        if( drawHighlight() && !m_highlightDrawnByEffect ){
             const QColor titleBarColor = (  this->titleBarColor() );
             QColor sharpColor = titleBarColor.lighter(200);
             sharpColor.setAlpha(102);
@@ -972,21 +975,48 @@ namespace Hello
     //________________________________________________________________
     QPainterPath Decoration::windowShape( qreal inset ) const
     {
+        // an inset outline is concentric with the outer one: each corner loses the inset from its radius
+        const QVector4D radii = windowCornerRadii();
+        const auto inner = [inset]( float radius ) { return radius > 0 ? qMax( qreal( radius ) - inset, 0.0 ) : 0.0; };
+        return roundedRectPath( rect().adjusted( inset, inset, -inset, -inset ),
+            inner( radii.x() ), inner( radii.y() ), inner( radii.z() ), inner( radii.w() ) );
+    }
+
+    //________________________________________________________________
+    QVector4D Decoration::windowCornerRadii() const
+    {
         /*
         corners are round, except where they touch a screen edge the window is maximized or
-        tiled against, or when there is no alpha channel to show round corners with.
-        An inset outline is concentric with the outer one: each corner loses the inset from its radius.
+        tiled against, or when there is no alpha channel to show round corners with
         */
         qreal radius = 0;
-        if( settings()->isAlphaChannelSupported() && !isMaximized() ) radius = qMax( qreal( customRadius() ) - inset, 0.0 );
+        if( settings()->isAlphaChannelSupported() && !isMaximized() ) radius = customRadius();
 
         const bool top = !isTopEdge();
         const bool bottom = !isBottomEdge();
-        return roundedRectPath( rect().adjusted( inset, inset, -inset, -inset ),
+        return QVector4D(
             ( top && !isLeftEdge() ) ? radius : 0,
             ( top && !isRightEdge() ) ? radius : 0,
             ( bottom && !isRightEdge() ) ? radius : 0,
             ( bottom && !isLeftEdge() ) ? radius : 0 );
+    }
+
+    //________________________________________________________________
+    QColor Decoration::windowHighlightColor() const
+    {
+        // like the highlight line along the top of the titlebar: a lighter titlebar color, translucent
+        if( !drawHighlight() || isMaximized() || window()->isShaded() ) return QColor();
+        QColor color = titleBarColor().lighter( 200 );
+        color.setAlpha( 102 );
+        return color;
+    }
+
+    //________________________________________________________________
+    void Decoration::setWindowHighlightDrawnByEffect( bool drawn )
+    {
+        if( m_highlightDrawnByEffect == drawn ) return;
+        m_highlightDrawnByEffect = drawn;
+        if( drawHighlight() ) update();
     }
 
     //________________________________________________________________

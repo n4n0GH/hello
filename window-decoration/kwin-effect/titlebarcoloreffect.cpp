@@ -16,7 +16,10 @@
 #include <main.h>
 #include <opengl/eglcontext.h>
 #include <opengl/glframebuffer.h>
+#include <opengl/glshader.h>
+#include <opengl/glshadermanager.h>
 #include <opengl/gltexture.h>
+#include <opengl/glvertexbuffer.h>
 #include <scene/decorationitem.h>
 #include <scene/itemrenderer.h>
 #include <scene/shadowitem.h>
@@ -27,10 +30,14 @@
 #include <KDecoration3/Decoration>
 
 #include <QImage>
+#include <QMatrix4x4>
 #include <QTimer>
+#include <QVector2D>
+#include <QVector4D>
 #include <QtMath>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <vector>
 
@@ -165,6 +172,62 @@ namespace
         QMetaObject::invokeMethod( decoration, "wantsSampledTitleBarColor", Qt::DirectConnection, Q_RETURN_ARG( bool, wants ) );
         return wants;
     }
+
+    // the color of the decoration's highlight line around the window: invalid when there is none
+    QColor highlightColor( KDecoration3::Decoration *decoration )
+    {
+        QColor color;
+        if( isHelloDecoration( decoration ) )
+        { QMetaObject::invokeMethod( decoration, "windowHighlightColor", Qt::DirectConnection, Q_RETURN_ARG( QColor, color ) ); }
+        return color;
+    }
+
+    // wobbly windows keep bending a window for a moment after it was let go
+    constexpr int s_wobbleSettleTime = 1000;
+
+    /*
+    The highlight line: a ring along the window edge, the width of the line inwards, antialiased.
+    KWin adds the #version and turns in/out into what older GLSL wants.
+    */
+    const QByteArray s_highlightVertexShader = QByteArrayLiteral( R"(
+in vec4 position;
+out vec2 position0;
+
+uniform mat4 modelViewProjectionMatrix;
+
+void main()
+{
+    position0 = position.xy;
+    gl_Position = modelViewProjectionMatrix * position;
+}
+)" );
+
+    const QByteArray s_highlightFragmentShader = QByteArrayLiteral( R"(
+#include "colormanagement.glsl"
+
+in vec2 position0;
+out vec4 fragColor;
+
+uniform vec2 frameSize;   // the window frame, in device pixels
+uniform vec4 cornerRadii; // top left, top right, bottom right, bottom left, in device pixels
+uniform float lineWidth;  // in device pixels
+uniform vec4 lineColor;   // premultiplied
+uniform float opacity;
+
+void main()
+{
+    // signed distance to the window edge, negative inside
+    vec2 point = position0 - frameSize * 0.5;
+    float radius = point.x < 0.0 ? (point.y < 0.0 ? cornerRadii.x : cornerRadii.w)
+                                 : (point.y < 0.0 ? cornerRadii.y : cornerRadii.z);
+    vec2 corner = abs(point) - frameSize * 0.5 + radius;
+    float edgeDistance = min(max(corner.x, corner.y), 0.0) + length(max(corner, 0.0)) - radius;
+
+    float coverage = clamp(0.5 - edgeDistance, 0.0, 1.0) * clamp(edgeDistance + lineWidth + 0.5, 0.0, 1.0);
+    vec4 color = sourceEncodingToNitsInDestinationColorspace(lineColor * coverage * opacity);
+    fragColor = nitsToDestinationEncoding(color);
+}
+)" );
 }
 
 namespace Hello
@@ -186,7 +249,12 @@ namespace Hello
     }
 
     //________________________________________________________________
-    TitleBarColorEffect::~TitleBarColorEffect() = default;
+    TitleBarColorEffect::~TitleBarColorEffect()
+    {
+        // the decorations draw their highlight line themselves again, as well as they can
+        const auto windows = KWin::effects->stackingOrder();
+        for( KWin::EffectWindow *window : windows ) handOverHighlight( window, false );
+    }
 
     //________________________________________________________________
     bool TitleBarColorEffect::supported()
@@ -196,6 +264,7 @@ namespace Hello
     void TitleBarColorEffect::slotWindowAdded( KWin::EffectWindow *window )
     {
         connect( window, &KWin::EffectWindow::windowDecorationChanged, this, &TitleBarColorEffect::slotWindowDecorationChanged, Qt::UniqueConnection );
+        connect( window, &KWin::EffectWindow::windowFinishUserMovedResized, this, &TitleBarColorEffect::slotWindowFinishUserMovedResized, Qt::UniqueConnection );
         track( window );
     }
 
@@ -214,6 +283,11 @@ namespace Hello
 
         // the decoration asks for a new sample when its settings or the color scheme change
         connect( decoration, SIGNAL(sampledTitleBarColorRequested()), this, SLOT(slotDecorationRequestedSample()), Qt::UniqueConnection );
+
+        // the highlight line around the window is drawn here, over the window contents; a repaint of the
+        // decoration may come with a new color for it (see slotDecorationDamaged())
+        connect( decoration, &KDecoration3::Decoration::damaged, this, &TitleBarColorEffect::slotDecorationDamaged, Qt::UniqueConnection );
+        handOverHighlight( window, true );
 
         if( !wantsSample( decoration ) ) return;
 
@@ -336,7 +410,147 @@ namespace Hello
 
     //________________________________________________________________
     void TitleBarColorEffect::slotWindowGone( KWin::EffectWindow *window )
-    { cancel( window ); }
+    {
+        cancel( window );
+        m_highlightColors.remove( window );
+        m_lastMoved.remove( window );
+    }
+
+    //________________________________________________________________
+    void TitleBarColorEffect::handOverHighlight( KWin::EffectWindow *window, bool drawn ) const
+    {
+        KDecoration3::Decoration *decoration = window->decoration();
+        if( !isHelloDecoration( decoration ) ) return;
+
+        // a decoration from before the effect drew the line does not have this: it draws the line itself
+        QMetaObject::invokeMethod( decoration, "setWindowHighlightDrawnByEffect", Qt::DirectConnection, Q_ARG( bool, drawn ) );
+        if( drawn ) window->addRepaintFull();
+    }
+
+    //________________________________________________________________
+    void TitleBarColorEffect::slotDecorationDamaged()
+    {
+        /*
+        The decoration repaints for a new titlebar color too (activation, a sampled color fading in):
+        repaint the whole window when its highlight line changes color, as the line runs along the
+        window contents, which the decoration does not damage.
+        */
+        const QObject *decoration = sender();
+        const auto windows = KWin::effects->stackingOrder();
+        for( KWin::EffectWindow *window : windows )
+        {
+            if( window->decoration() != decoration ) continue;
+
+            const QColor color = highlightColor( window->decoration() );
+            auto it = m_highlightColors.find( window );
+            if( it == m_highlightColors.end() || *it != color )
+            {
+                m_highlightColors.insert( window, color );
+                window->addRepaintFull();
+            }
+            return;
+        }
+    }
+
+    //________________________________________________________________
+    void TitleBarColorEffect::slotWindowFinishUserMovedResized( KWin::EffectWindow *window )
+    {
+        if( !KWin::effects->isEffectLoaded( QStringLiteral( "wobblywindows" ) ) ) return;
+
+        // show the line again once wobbly windows let go of the window
+        m_lastMoved[window].start();
+        QTimer::singleShot( s_wobbleSettleTime + 50, this, [this, window]()
+        {
+            if( m_lastMoved.contains( window ) && !window->isDeleted() ) window->addRepaintFull();
+        } );
+    }
+
+    //________________________________________________________________
+    bool TitleBarColorEffect::isBent( KWin::EffectWindow *window ) const
+    {
+        // the line is a plain ring and cannot bend along: leave it out while the window wobbles
+        if( window->isUserMove() ) return KWin::effects->isEffectLoaded( QStringLiteral( "wobblywindows" ) );
+        const auto it = m_lastMoved.constFind( window );
+        return it != m_lastMoved.constEnd() && it->isValid() && it->elapsed() < s_wobbleSettleTime;
+    }
+
+    //________________________________________________________________
+    bool TitleBarColorEffect::drawWindow( const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *window,
+        int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data )
+    {
+        // the window first, with what the effects after this one do to it (the rounded corners), then the line over it
+        if( !KWin::effects->drawWindow( renderTarget, viewport, window, mask, deviceRegion, data ) ) return false;
+        drawHighlight( renderTarget, viewport, window, deviceRegion, data );
+        return true;
+    }
+
+    //________________________________________________________________
+    void TitleBarColorEffect::drawHighlight( const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *window,
+        const KWin::Region &deviceRegion, const KWin::WindowPaintData &data )
+    {
+        KDecoration3::Decoration *decoration = window->decoration();
+        if( !isHelloDecoration( decoration ) || window->isDeleted() || window->isMinimized() || data.opacity() <= 0 ) return;
+
+        const QColor color = highlightColor( decoration );
+        m_highlightColors.insert( window, color );
+        if( !color.isValid() || color.alpha() == 0 || isBent( window ) ) return;
+
+        if( !m_highlightShader && !m_highlightShaderFailed )
+        {
+            m_highlightShader = KWin::ShaderManager::instance()->generateCustomShader(
+                KWin::ShaderTrait::UniformColor | KWin::ShaderTrait::TransformColorspace, s_highlightVertexShader, s_highlightFragmentShader );
+            m_highlightShaderFailed = !m_highlightShader;
+        }
+        if( !m_highlightShader ) return;
+
+        QVector4D radii;
+        QMetaObject::invokeMethod( decoration, "windowCornerRadii", Qt::DirectConnection, Q_RETURN_ARG( QVector4D, radii ) );
+
+        // the window frame, in device pixels from its top left corner, as KWin places the window (see OffscreenData::paint())
+        const qreal scale = viewport.scale();
+        const KWin::RectF frame = window->frameGeometry();
+        const QVector2D size( frame.width()*scale, frame.height()*scale );
+        const std::array<QVector2D, 6> vertices = {
+            QVector2D( 0, 0 ), QVector2D( size.x(), 0 ), size,
+            QVector2D( 0, 0 ), size, QVector2D( 0, size.y() ),
+        };
+
+        // where KWin puts the window, with the effects' transformations (a scaled thumbnail, a fade), then the frame within
+        QMatrix4x4 mvp = viewport.projectionMatrix();
+        mvp.translate( std::round( window->x()*scale ), std::round( window->y()*scale ) );
+        mvp *= data.toMatrix( scale );
+        mvp.translate( ( frame.x() - window->x() )*scale, ( frame.y() - window->y() )*scale );
+
+        KWin::ShaderBinder binder( m_highlightShader.get() );
+        KWin::GLShader *shader = binder.shader();
+        shader->setUniform( KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, mvp );
+        shader->setColorspaceUniforms( KWin::ColorDescription::sRGB, renderTarget.colorDescription(), KWin::RenderingIntent::Perceptual );
+        shader->setUniform( "frameSize", size );
+        shader->setUniform( "cornerRadii", radii*float( scale ) );
+        shader->setUniform( "lineWidth", float( std::max( 1.0, std::floor( scale ) ) ) );
+        shader->setUniform( "lineColor", color );
+        shader->setUniform( "opacity", float( data.opacity() ) );
+
+        KWin::GLVertexBuffer *vbo = KWin::GLVertexBuffer::streamingBuffer();
+        vbo->reset();
+        vbo->setVertices( vertices );
+
+        /*
+        only where KWin repaints this window: the region leaves out what windows above cover, and
+        what is not repainted this frame. The scissor test makes the vertex buffer clip to it, as in
+        OffscreenData::paint(); without it the line would end up on top of the windows above.
+        */
+        const bool clipping = deviceRegion != KWin::Region::infinite();
+        const KWin::Region clipRegion = clipping ? viewport.transform().map( deviceRegion, renderTarget.transformedSize() ) : KWin::Region::infinite();
+        if( clipping ) glEnable( GL_SCISSOR_TEST );
+
+        glEnable( GL_BLEND );
+        glBlendFunc( GL_ONE, GL_ONE_MINUS_SRC_ALPHA );
+        vbo->render( clipRegion, GL_TRIANGLES, clipping );
+        glDisable( GL_BLEND );
+
+        if( clipping ) glDisable( GL_SCISSOR_TEST );
+    }
 
     //________________________________________________________________
     /*
