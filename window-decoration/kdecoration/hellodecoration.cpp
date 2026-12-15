@@ -1168,13 +1168,15 @@ namespace Hello
                 windowRect.adjusted( maskInset, maskInset, -maskInset, -maskInset ),
                 maskRadius, maskRadius, maskRadius, maskRadius );
 
+            /*
+            Cut out, for dark color schemes too: KWin draws the shadow texture under the edges of
+            the window as well, and anything left there shows through a translucent window (black
+            bars along the edges of a translucent Konsole, with the black that used to be drawn
+            here for dark color schemes).
+            */
             painter.setPen(Qt::NoPen);
             painter.setBrush(Qt::black);
-            if( dark ){
-                painter.setCompositionMode(QPainter::CompositionMode_Darken);
-            } else {
-                painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
-            }
+            painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
             painter.drawPath( maskPath );
 
             /*
