@@ -11,7 +11,7 @@
         "Id": "hellowindowsettings",
         "License": "GPL",
         "Name": "hello. Window Settings",
-        "Version": "2.2.1"
+        "Version": "2.3.0"
     },
     "X-Plasma-API": "javascript",
     "X-Plasma-MainScript": "code/main.js"
