@@ -3,6 +3,8 @@
 
 hello. is a compilation of various color-schemes, themes, icons and more for the KDE Plasma desktop. It is unopinionated, putting _you_ in charge.
 
+**Documentation:** [n4n0gh.github.io/hello](https://n4n0gh.github.io/hello/), with installation, every setting of the window decoration and troubleshooting.
+
 
 ## Plasma 6
 
