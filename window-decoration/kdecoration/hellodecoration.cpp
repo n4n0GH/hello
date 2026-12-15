@@ -223,8 +223,12 @@ namespace Hello
         {
             return m_internalSettings->customColorSelectEx();
         }
-        // the window's own titlebar colors, from a color scheme the app picked for it
-        else if ( m_hasOwnTitleBarColors ) return schemeTitleBarColor();
+        /*
+        the window's own titlebar color, from a color scheme the app picked for it: the active one,
+        also while the window is inactive. Such a scheme matches the titlebar to the app's own chrome
+        (the purple of a private browser window), which does not darken when the window loses focus.
+        */
+        else if ( m_hasOwnTitleBarColors ) return c->color( ColorGroup::Active, ColorRole::TitleBar );
         // fading to a color taken from the window contents, or back from one
         else if ( wantsSampledTitleBarColor() && m_sampledFade->state() == QAbstractAnimation::Running )
         {
