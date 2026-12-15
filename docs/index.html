@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>hello. documentation</title>
+    <meta name="description" content="Documentation for hello., the color schemes, window decoration, Plasma styles and icons for KDE Plasma 6.">
+    <link rel="icon" href="hello_icon.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+
+<aside class="sidebar">
+    <a class="brand" href="#top">
+        <img src="hello_icon.png" alt="">
+        <div><strong>hello.</strong><span>for KDE Plasma 6</span></div>
+    </a>
+    <nav>
+        <ul>
+            <li><a href="#top">Overview</a></li>
+        </ul>
+        <div class="heading">Getting started</div>
+        <ul>
+            <li><a href="#install">Installation</a>
+                <ul>
+                    <li><a href="#install-script">Install script</a></li>
+                    <li><a href="#install-parts">Single parts</a></li>
+                    <li><a href="#dependencies">Build dependencies</a></li>
+                    <li><a href="#install-manual">Manual installation</a></li>
+                </ul>
+            </li>
+            <li><a href="#apply">Switching to hello</a></li>
+            <li><a href="#updating">Updating</a></li>
+            <li><a href="#uninstall">Uninstalling</a></li>
+        </ul>
+        <div class="heading">Window decoration</div>
+        <ul>
+            <li><a href="#decoration">Settings</a>
+                <ul>
+                    <li><a href="#general">General</a></li>
+                    <li><a href="#controls">Controls</a></li>
+                    <li><a href="#effects">Effects</a></li>
+                </ul>
+            </li>
+            <li><a href="#titlebar-color">Titlebar color from the window</a></li>
+            <li><a href="#overrides">Window specific settings</a></li>
+            <li><a href="#buttons">Titlebar buttons</a></li>
+            <li><a href="#corners">Rounded corners</a></li>
+        </ul>
+        <div class="heading">More</div>
+        <ul>
+            <li><a href="#color-schemes">Color schemes</a></li>
+            <li><a href="#plasma-styles">Plasma styles</a></li>
+            <li><a href="#icons">Icons</a></li>
+            <li><a href="#troubleshooting">Troubleshooting</a></li>
+            <li><a href="#credits">Credits</a></li>
+        </ul>
+    </nav>
+</aside>
+
+<main id="top">
+
+<h1>hello.</h1>
+<p class="lead">A compilation of color schemes, a window decoration, Plasma styles and icons for the KDE Plasma desktop. It is unopinionated, putting <em>you</em> in charge.</p>
+
+<p>hello. 2.x is made for Plasma 6 on Wayland (developed against Plasma 6.8 and Qt 6). It consists of independent parts, so you can use all of them or just the ones you like:</p>
+
+<div class="cards">
+    <a class="card" href="#decoration"><strong>Window decoration</strong><span>Granular control over titlebar, buttons, shadows and colors, per window if you want.</span></a>
+    <a class="card" href="#color-schemes"><strong>Color schemes</strong><span>HelloLight and HelloDark.</span></a>
+    <a class="card" href="#plasma-styles"><strong>Plasma styles</strong><span>hello light and hello dark, for panels and widgets.</span></a>
+    <a class="card" href="#icons"><strong>Icons</strong><span>Monochrome icons that follow your color scheme.</span></a>
+</div>
+
+<p>The windows' rounded corners and outlines come from <a href="https://github.com/matinlotfali/KDE-Rounded-Corners">KDE-Rounded-Corners</a>, a KWin effect hello. works hand in hand with (see <a href="#corners">Rounded corners</a>).</p>
+
+<!-- ============================================================ install -->
+
+<h2 id="install">Installation</h2>
+
+<p>hello. is written in C++ and built from source. The KDE Store's <em>Get New…</em> buttons can't install it.</p>
+
+<h3 id="install-script">Install script</h3>
+
+<pre><code>git clone https://github.com/n4n0GH/hello
+cd hello
+./install.sh</code></pre>
+
+<p>Without options the script shows a menu: install or update everything, choose the parts to install or update, or remove hello. It then:</p>
+<ol>
+    <li>checks the build dependencies (on openSUSE; it offers to install the missing ones),</li>
+    <li>builds hello. and installs it into <code>/usr</code>, asking for your password once, right before installing,</li>
+    <li>builds and installs KDE-Rounded-Corners from <code>~/Development/KDE-Rounded-Corners</code>, and offers to get it from GitHub if it isn't there,</li>
+    <li>asks whether to switch to hello dark or hello light,</li>
+    <li>reloads the decoration and the effects, so there is no need to log out or restart KWin.</li>
+</ol>
+<p>The build output goes to <code>~/.cache/hello-install.log</code>; each step only shows a spinner while it runs.</p>
+
+<p>The script also runs on its own, without a checkout: it then downloads the latest release and builds that.</p>
+<pre><code>bash &lt;(curl -fsSL https://raw.githubusercontent.com/n4n0GH/hello/master/install.sh)</code></pre>
+
+<h3 id="install-parts">Single parts and other options</h3>
+
+<p>Options skip the menu. The part options combine: <code>./install.sh --decoration --icons</code> installs or updates just those two.</p>
+
+<table>
+    <tr><th>Option</th><th>What it does</th></tr>
+    <tr><td><code>--all</code></td><td>Install or update everything.</td></tr>
+    <tr><td><code>--decoration</code></td><td>Only the window decoration, with its titlebar color effect and window menu entry.</td></tr>
+    <tr><td><code>--colors</code></td><td>Only the color schemes.</td></tr>
+    <tr><td><code>--plasma-style</code></td><td>Only the Plasma styles.</td></tr>
+    <tr><td><code>--icons</code></td><td>Only the icons.</td></tr>
+    <tr><td><code>--corners</code></td><td>Only the rounded corners effect (KDE-Rounded-Corners).</td></tr>
+    <tr><td><code>--no-corners</code></td><td>Everything but the rounded corners effect.</td></tr>
+    <tr><td><code>--apply dark</code>, <code>--apply light</code></td><td>Afterwards, switch decoration, colors and Plasma style to hello.</td></tr>
+    <tr><td><code>--corners-dir DIR</code></td><td>Where the KDE-Rounded-Corners checkout is (default <code>~/Development/KDE-Rounded-Corners</code>).</td></tr>
+    <tr><td><code>--uninstall</code></td><td>Remove hello. again, see <a href="#uninstall">Uninstalling</a>.</td></tr>
+    <tr><td><code>-y</code>, <code>--yes</code></td><td>Ask nothing and go with the defaults.</td></tr>
+    <tr><td><code>-v</code>, <code>--verbose</code></td><td>Show the build output instead of the spinner.</td></tr>
+</table>
+
+<p>Environment variables: <code>DESTDIR</code> stages the install into a folder without sudo (nothing is switched or reloaded then), <code>PREFIX</code> installs somewhere other than <code>/usr</code>, and <code>TAG</code> picks the version to download when the script runs outside a checkout.</p>
+
+<h3 id="dependencies">Build dependencies</h3>
+
+<h4>openSUSE Tumbleweed</h4>
+<pre><code>sudo zypper install cmake make gcc-c++ kf6-extra-cmake-modules qt6-base-devel kdecoration6-devel \
+    kf6-kcolorscheme-devel kf6-kconfig-devel kf6-kcoreaddons-devel kf6-kguiaddons-devel \
+    kf6-ki18n-devel kf6-kcmutils-devel kf6-kwidgetsaddons-devel
+# optional, for "Match the color of the window contents"
+sudo zypper install kwin6-devel</code></pre>
+<p>The install script checks these for you and offers to install what's missing.</p>
+
+<h4>Other distributions</h4>
+<p>You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks ColorScheme, Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional: without them the titlebar can't take the color of the window contents. The color schemes, Plasma styles and icons need only CMake, extra-cmake-modules and a compiler.</p>
+<p>If you know the package names for your distribution, a <a href="https://github.com/n4n0GH/hello/pulls">pull request</a> adding them is very welcome.</p>
+
+<h3 id="install-manual">Manual installation</h3>
+<pre><code>cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
+cmake --build build -j
+sudo cmake --install build</code></pre>
+<p>Single parts can be left out with <code>-DWITH_WINDOW_DECORATION=OFF</code>, <code>-DWITH_COLOR_SCHEME=OFF</code>, <code>-DWITH_PLASMA_THEME=OFF</code> and <code>-DWITH_ICONS=OFF</code>.</p>
+
+<!-- ============================================================ apply -->
+
+<h2 id="apply">Switching to hello</h2>
+
+<p>The install script offers to switch everything over, or run it with <code>--apply dark</code> or <code>--apply light</code>. To pick the parts yourself, open System Settings:</p>
+<table>
+    <tr><th>Part</th><th>Where</th></tr>
+    <tr><td>Window decoration</td><td class="wrap"><span class="path">Colors &amp; Themes › Window Decorations</span> › hello. The pencil icon on the entry opens its settings.</td></tr>
+    <tr><td>Color scheme</td><td class="wrap"><span class="path">Colors &amp; Themes › Colors</span> › HelloDark or HelloLight</td></tr>
+    <tr><td>Plasma style</td><td class="wrap"><span class="path">Colors &amp; Themes › Plasma Style</span> › hello dark or hello light</td></tr>
+</table>
+<p>None of them needs a restart of KWin or Plasma.</p>
+
+<!-- ============================================================ updating -->
+
+<h2 id="updating">Updating</h2>
+
+<p>Run the install script again: from a checkout after a <code>git pull</code>, or with the curl command above, which always gets the latest release. Pick <em>Install or update</em> in the menu, or only the parts that changed.</p>
+
+<div class="note">
+    <p><strong>After every KWin update</strong>, rebuild the two KWin effects: the titlebar color effect that comes with the decoration, and KDE-Rounded-Corners. They use KWin's private API, so a new KWin version doesn't load the old builds.</p>
+    <pre><code>./install.sh --decoration --corners</code></pre>
+    <p>If KDE-Rounded-Corners no longer builds against your KWin, the script updates its checkout with <code>git pull --ff-only</code> (unless you changed something in it) and tries again.</p>
+</div>
+
+<!-- ============================================================ uninstall -->
+
+<h2 id="uninstall">Uninstalling</h2>
+
+<p>First switch away from hello's decoration, color scheme and Plasma style, then:</p>
+<pre><code>./install.sh --uninstall</code></pre>
+<p>This removes every file the install script ever installed of hello. (it keeps the list in <code>~/.local/share/hello/installed-files.txt</code>), also when you updated single parts in between. KDE-Rounded-Corners stays; it has its own uninstall target.</p>
+<p>After a manual installation, <code>sudo cmake --build build --target uninstall</code> removes what the last <code>cmake --install</code> installed.</p>
+
+<!-- ============================================================ decoration -->
+
+<h2 id="decoration">Window decoration settings</h2>
+
+<p>Open <span class="path">System Settings › Colors &amp; Themes › Window Decorations</span> and click the pencil icon on the hello entry. The border size and the order of the titlebar buttons are KDE's own settings, on the same page (<em>Window border size</em> and <em>Configure Titlebar Buttons…</em>).</p>
+
+<h3 id="general">General</h3>
+
+<h4>Titlebar</h4>
+<dl>
+    <dt>Draw titlebar background gradient</dt>
+    <dd>A subtle gradient from top to bottom of the titlebar. On by default.</dd>
+    <dt>Draw separator between titlebar and window</dt>
+    <dd>A thin line between titlebar and window contents. Off by default.</dd>
+    <dt>Titlebar margin</dt>
+    <dd>Space above and below the titlebar buttons, which sets the titlebar height.</dd>
+    <dt>Match color</dt>
+    <dd><em>Color scheme</em> uses the titlebar colors of your color scheme, for active and inactive windows. <em>Window (scheme)</em> uses the color scheme's window background instead, so the titlebar blends into the window.</dd>
+    <dt>Use custom color</dt>
+    <dd>One color of your choice for all titlebars.</dd>
+    <dt>Title alignment</dt>
+    <dd>Left, Center (between the buttons), Center (Full Width) (centered on the whole titlebar, the default), Right, or Hidden.</dd>
+</dl>
+
+<h4>Window</h4>
+<dl>
+    <dt>Draw border on maximized windows</dt>
+    <dd>Keep the window border when a window is maximized.</dd>
+    <dt>Border radius</dt>
+    <dd>The radius of the window corners. While the Rounded Corners effect is on, windows use the radius set in that effect instead, and this one only applies to the windows the effect leaves out (see <a href="#corners">Rounded corners</a>).</dd>
+</dl>
+
+<h3 id="controls">Controls</h3>
+
+<h4>Placement</h4>
+<dl>
+    <dt>Size, Spacing, Outer margin</dt>
+    <dd>The size of the titlebar buttons, the space between them, and the space between the buttons and the window edge.</dd>
+</dl>
+
+<h4>Visual</h4>
+<dl>
+    <dt>Icons</dt>
+    <dd>
+        When the buttons show their symbols:
+        <em>On hover (single)</em> on the button under the mouse,
+        <em>On hover (unison)</em> on all buttons as soon as the mouse is over one of them (the default),
+        <em>Always</em>,
+        <em>Only</em> the symbols, without the colored circles, or
+        <em>Never</em>, just the colored circles.
+    </dd>
+    <dt>Use default button colors</dt>
+    <dd>Red, yellow and green for close, minimize and maximize, blue for the rest. Turn it off to pick a color for each button: close, minimize, maximize, pin to all desktops, shade, keep above, keep below, help and the window menu.</dd>
+</dl>
+
+<h3 id="effects">Effects</h3>
+
+<dl>
+    <dt>Animations</dt>
+    <dd>Transitions between active and inactive windows and for the button hover, and how long they take. The duration is also used for the titlebar color fading in (see below).</dd>
+    <dt>Shadows</dt>
+    <dd>Size (none to very large), strength and color of the window shadow, and whether inactive windows get the regular, a lighter or no shadow.</dd>
+    <dt>Window Highlight</dt>
+    <dd>A thin highlight line around the window, and one along the top of the titlebar (on by default). They keep windows apart on low contrast backgrounds.</dd>
+    <dt>Titlebar Color</dt>
+    <dd><em>Match the color of the window contents</em>, see the next section.</dd>
+</dl>
+
+<!-- ============================================================ titlebar color -->
+
+<h2 id="titlebar-color">Titlebar color from the window</h2>
+
+<p>With <span class="path">Effects › Titlebar Color › Match the color of the window contents</span>, each window's titlebar takes the color of the window right below it, so it blends into toolbars and headers without setting up a window specific color for every app.</p>
+
+<p>How the color is picked:</p>
+<ul>
+    <li>The titlebar takes the color 20 px from the left edge, 2 px below the titlebar.</li>
+    <li>A sidebar in the color scheme's view background can reach up to the titlebar. If the color scheme's window background (the color of toolbars) shows up further right along the same row, the titlebar takes that one. Windows that show the view background all along, like a document or a canvas, keep it.</li>
+    <li>A colorful line above the color scheme's window background, like the highlight of the current tab in a tab bar, gives the titlebar the tab bar's color, not the highlight color.</li>
+    <li>Windows whose contents reach right up to the titlebar, like a map, a picture or a video, show many colors along that row. Their titlebar keeps its usual color.</li>
+    <li>A window specific custom color always wins, and so do the titlebar colors of a color scheme an app picks for its own window (the color scheme menu of KDE apps, or special windows like private browser windows).</li>
+</ul>
+
+<p>A window decoration can't see the window contents, so a small KWin effect that comes with hello. does the reading: <em>hello Titlebar Color</em>, enabled by default and idle unless the setting is on. It reads a thin strip of the window on the GPU as soon as the window appears, before its first frame is shown, once more after the window has finished drawing, and again when the color scheme or the decoration settings change. A color that changes while the window is shown fades in.</p>
+
+<div class="note">
+    <p>The effect is only built when the KWin development files are installed (<code>kwin6-devel</code> on openSUSE). Without it, the setting is greyed out with a note. Like KDE-Rounded-Corners it needs to be rebuilt after every KWin update (see <a href="#updating">Updating</a>).</p>
+</div>
+
+<!-- ============================================================ overrides -->
+
+<h2 id="overrides">Window specific settings</h2>
+
+<p>Settings for single apps or windows, on top of the general ones. There are two ways to get to them:</p>
+<ul>
+    <li><strong>From the window itself:</strong> right-click its titlebar (or press <kbd>Alt</kbd>+<kbd>F3</kbd>) and pick <em>hello. Window Settings…</em>. This opens the settings that apply to the window already, or new ones for its window class.</li>
+    <li><strong>From the decoration settings:</strong> the <em>Window-Specific Overrides</em> tab lists them all. Add one there and use <em>Detect Window Properties</em> to click the window it's for.</li>
+</ul>
+
+<p>A window is matched by its <em>window class name</em> or its <em>window title</em>, against a regular expression. Each entry can:</p>
+<ul>
+    <li>give the titlebar a custom color,</li>
+    <li>set its own border size,</li>
+    <li>hide the titlebar,</li>
+    <li>invert the general gradient and separator settings,</li>
+    <li>force bright title text, for dark custom colors,</li>
+    <li>paint the window borders in the titlebar color.</li>
+</ul>
+
+<p>The window menu entry comes from a small KWin script that is installed and enabled along with the decoration (<span class="path">System Settings › Window Management › KWin Scripts › hello. Window Settings</span>).</p>
+
+<!-- ============================================================ buttons -->
+
+<h2 id="buttons">Titlebar buttons</h2>
+
+<p>Arrange the buttons with <em>Configure Titlebar Buttons…</em> on the Window Decorations page. hello. draws all of KDE's buttons: close, minimize, maximize, the window menu (the app icon), pin to all desktops, shade, keep above, keep below, help, the spacer, and the <em>exclude from screen capture</em> indicator.</p>
+<p>The exclude from screen capture indicator isn't a button shape but a small glyph in the color of the window title, wherever you place it: bright while the window is kept out of screen recordings and screenshots, faint otherwise.</p>
+
+<!-- ============================================================ corners -->
+
+<h2 id="corners">Rounded corners</h2>
+
+<p>hello. is made to be used with <a href="https://github.com/matinlotfali/KDE-Rounded-Corners">KDE-Rounded-Corners</a>, a KWin effect that rounds the corners of the window contents and draws outlines around windows. The install script builds and installs it along with hello.</p>
+<ul>
+    <li>While the effect is on, the decoration reads the corner radius from the effect's settings, so the titlebar, the shadow and the effect always line up and there's only one place to change the radius: <span class="path">System Settings › Window Management › Desktop Effects › Rounded Corners</span>.</li>
+    <li>The effect also draws the outline around those windows (its <em>Outer outline</em> settings), since it repaints the window corners, the shadow included.</li>
+    <li>The decoration's own border radius and outline are used when the effect isn't installed or is disabled, and for the windows on the effect's exclusion list.</li>
+</ul>
+<p>Without the effect, KWin still rounds the window corners for the decoration, so all four corners are round either way.</p>
+
+<!-- ============================================================ color schemes -->
+
+<h2 id="color-schemes">Color schemes</h2>
+
+<p><strong>HelloLight</strong> and <strong>HelloDark</strong>, under <span class="path">System Settings › Colors &amp; Themes › Colors</span>. Both include the <em>Header</em> colors current Plasma versions use for toolbars and titlebars, and work with or without the rest of hello.</p>
+
+<!-- ============================================================ plasma styles -->
+
+<h2 id="plasma-styles">Plasma styles</h2>
+
+<p><strong>hello light</strong> and <strong>hello dark</strong>, for panels, widgets and popups, under <span class="path">System Settings › Colors &amp; Themes › Plasma Style</span>. They complement the color schemes of the same name.</p>
+
+<!-- ============================================================ icons -->
+
+<h2 id="icons">Icons</h2>
+
+<p>Monochrome icons that take the text color of your color scheme, like the other monochrome icons in the system tray. They're installed into the shared <code>hicolor</code> icon theme, so they show up whichever icon theme you use.</p>
+<table>
+    <tr><th>Icon name</th><th>What it is</th></tr>
+    <tr><td><code>opensuse-distributor-logo</code></td><td>The openSUSE logo, for the application launcher.</td></tr>
+</table>
+<p>To use one for the application launcher: right-click the launcher, <em>Configure Application Launcher…</em>, click the icon and search for its name. If the icon picker doesn't list a new icon yet, restart plasmashell (<code>systemctl --user restart plasma-plasmashell</code>).</p>
+
+<!-- ============================================================ troubleshooting -->
+
+<h2 id="troubleshooting">Troubleshooting</h2>
+
+<dl>
+    <dt>The build fails</dt>
+    <dd>The install script shows the last lines of the build output; all of it is in <code>~/.cache/hello-install.log</code>, or run the script with <code>--verbose</code>. Check the <a href="#dependencies">build dependencies</a>, and if that doesn't help, <a href="https://github.com/n4n0GH/hello/issues">open an issue</a> with the log.</dd>
+
+    <dt>The rounded corners or the titlebar color stopped working after an update</dt>
+    <dd>KWin was updated and the effects need a rebuild: <code>./install.sh --decoration --corners</code>.</dd>
+
+    <dt>"Match the color of the window contents" is greyed out</dt>
+    <dd>The titlebar color effect wasn't built, because the KWin development files were missing. Install them and run <code>./install.sh --decoration</code>. Also check that <em>hello Titlebar Color</em> is enabled under <span class="path">Desktop Effects</span>.</dd>
+
+    <dt>A titlebar has the wrong color</dt>
+    <dd>Give the window its own color with <em>hello. Window Settings…</em> in its window menu; a window specific color always wins.</dd>
+
+    <dt>The window menu has no "hello. Window Settings…"</dt>
+    <dd>Enable <em>hello. Window Settings</em> under <span class="path">Window Management › KWin Scripts</span>. Windows without a titlebar don't get the entry.</dd>
+
+    <dt>The corner radius setting in hello does nothing</dt>
+    <dd>The Rounded Corners effect is on, and its radius is used instead. Change it in the effect's settings.</dd>
+</dl>
+
+<!-- ============================================================ credits -->
+
+<h2 id="credits">Credits</h2>
+
+<ul>
+    <li>Thanks to Richard Kung for the Breezeway theme, which got hello. started.</li>
+    <li>The rounded corners come from <a href="https://github.com/matinlotfali/KDE-Rounded-Corners">KDE-Rounded-Corners</a> by Matin Lotfaliei and its contributors.</li>
+    <li>The install script's look goes back to the arc-kde install script of the Papirus team.</li>
+    <li>And many thanks to everyone who contributed code, found bugs and helped in other ways.</li>
+</ul>
+
+<footer>
+    hello. is free software, see the <a href="https://github.com/n4n0GH/hello">source on GitHub</a>. Found a bug or have an idea? <a href="https://github.com/n4n0GH/hello/issues">Open an issue</a>.
+</footer>
+
+</main>
+</div>
+</body>
+</html>
