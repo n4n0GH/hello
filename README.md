@@ -16,7 +16,7 @@ The `plasma6` branch brings hello. back to life on current systems (developed ag
 | [**Window Decoration**](window-decoration)<br/>Allowing for granular customization, yet looking absolutely astonishing in every setting. | Ported from KDecoration2/Qt5 to KDecoration3/Qt6. The settings page is its own plugin now, picking a window for a window-specific override works on Wayland, and the X11-only resize handle is gone. |
 | [**Plasma Theme**](plasma-theme)<br/>Completing your desktop experience with a well balanced and elegant Plasma theme, complementing your light or dark color scheme. | Works. Metadata converted to the `metadata.json` + `plasmarc` format. |
 | **Effects** | The `helloshaders` effect is gone. KWin can round the corners of the window contents itself these days and the decoration simply asks it to, so bottom corners are round out of the box. For outlines and everything else there is [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners), see below. |
-| [**Application Style**](kstyle) | Still 0% done, still Qt5 code, not built. |
+| [**Application Style**](kstyle)<br/>Bringing the look of El Capitan to Qt and KDE apps, from buttons and tabs to sidebars. | New for Plasma 6, based on Breeze 6.8.4. See below. |
 
 ### Rounded corners
 
@@ -34,6 +34,10 @@ The effect is only built when the KWin development files are installed, and like
 
 The window menu (right-click the titlebar, or Alt+F3) has an entry "hello. Window Settings…", which opens the window specific overrides for that window: the one that applies to it already, or a new one for its window class. It comes from a small KWin script that is installed and enabled along with the decoration (*Window Management > KWin Scripts > hello. Window Settings*).
 
+### Application style
+
+The application style (*Colors & Themes > Application Style > hello.*) dresses Qt and KDE apps like El Capitan: tab widgets get a segmented control, document tabs (Dolphin, Kate) are square, with muted inactive tabs and an active tab that joins the toolbar, and selections in sidebars reach from border to border. Its settings page (the *Configure…* button next to it) can draw the active tab with the highlight color. With fractional scaling the lines around the tab bar and the toolbar stay one screen pixel thick and leave no gaps. Toolbar buttons stay flat like in Breeze, since apps build their toolbars too differently for El Capitan's bordered buttons to look the same everywhere.
+
 ## Installation
 
 ### Build Dependencies
@@ -43,10 +47,12 @@ The window menu (right-click the titlebar, or Alt+F3) has an entry "hello. Windo
 sudo zypper install cmake gcc-c++ kf6-extra-cmake-modules qt6-base-devel kdecoration6-devel kf6-kcolorscheme-devel kf6-kconfig-devel kf6-kcoreaddons-devel kf6-kguiaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kwidgetsaddons-devel
 # optional, for "Titlebar Color: match the window contents"
 sudo zypper install kwin6-devel
+# for the application style
+sudo zypper install kf6-kconfigwidgets-devel kf6-kiconthemes-devel kf6-kwindowsystem-devel kf6-frameworkintegration-devel
 ```
 
 #### Everything else
-You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks ColorScheme, Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional, they are needed for matching the titlebar color to the window contents. If you figure out the package names for your distribution, please open a pull request.
+You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks ColorScheme, Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional, they are needed for matching the titlebar color to the window contents. The application style also needs the KF6 frameworks ConfigWidgets, IconThemes and WindowSystem; FrameworkIntegration is optional, for its KDE specific features. If you figure out the package names for your distribution, please open a pull request.
 
 ### Install script
 
@@ -72,6 +78,7 @@ Options skip the menu:
 ./install.sh --colors             # only the color schemes
 ./install.sh --plasma-style       # only the Plasma styles
 ./install.sh --icons              # only the icons
+./install.sh --style              # only the application style
 ./install.sh --corners            # only the rounded corners effect
 ./install.sh --no-corners         # everything but the rounded corners effect
 ./install.sh --apply dark         # also switch decoration, colors and Plasma style to hello dark
@@ -92,9 +99,9 @@ cmake --build build -j
 sudo cmake --install build
 ```
 
-Then pick the pieces in System Settings under *Colors & Themes*: *Window Decorations*, *Colors* and *Plasma Style*. No need to restart KWin.
+Then pick the pieces in System Settings under *Colors & Themes*: *Window Decorations*, *Colors*, *Plasma Style* and *Application Style*. No need to restart KWin.
 
-Single parts can be left out with `-DWITH_COLOR_SCHEME=OFF`, `-DWITH_PLASMA_THEME=OFF`, `-DWITH_WINDOW_DECORATION=OFF` and `-DWITH_ICONS=OFF`.
+Single parts can be left out with `-DWITH_COLOR_SCHEME=OFF`, `-DWITH_PLASMA_THEME=OFF`, `-DWITH_WINDOW_DECORATION=OFF`, `-DWITH_ICONS=OFF` and `-DWITH_APPLICATION_STYLE=OFF`.
 
 ### Uninstall
 
