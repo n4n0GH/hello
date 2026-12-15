@@ -1,6 +1,6 @@
 File=hello.kcfg
 ClassName=StyleConfigData
-NameSpace=hello
+NameSpace=Hello
 Singleton=true
 Mutators=true
 GlobalEnums=true

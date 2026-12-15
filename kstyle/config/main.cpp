@@ -3,25 +3,9 @@
 // animation configuration item
 // -------------------
 //
-// Copyright (c) 2010 Hugo Pereira Da Costa <hugo.pereira@free.fr>
+// SPDX-FileCopyrightText: 2010 Hugo Pereira Da Costa <hugo.pereira@free.fr>
 //
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to
-// deal in the Software without restriction, including without limitation the
-// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
-// sell copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice shall be included in
-// all copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
-// IN THE SOFTWARE.
+// SPDX-License-Identifier: MIT
 //////////////////////////////////////////////////////////////////////////////
 
 #include <QAbstractScrollArea>
@@ -30,24 +14,25 @@
 
 #include <KCMultiDialog>
 #include <KLocalizedString>
+#include <KPluginMetaData>
 
 //__________________________________________
 int main(int argc, char *argv[])
 {
     KLocalizedString::setApplicationDomain("hello_style_config");
 
-    QApplication app( argc, argv );
-    app.setApplicationName( i18n( "hello Settings" ) );
-    app.setWindowIcon( QIcon::fromTheme( QStringLiteral( "hello-settings" ) ) );
+    QApplication app(argc, argv);
+    app.setApplicationName(i18n("Hello Settings"));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("hello-settings")));
 
     KCMultiDialog dialog;
-    dialog.setWindowTitle( i18n( "hello Settings" ) );
-    dialog.addModule( QStringLiteral( "hellostyleconfig" ) );
-    dialog.addModule( QStringLiteral( "hellodecorationconfig" ) );
+    dialog.setWindowTitle(i18n("Hello Settings"));
+    dialog.addModule(KPluginMetaData(QStringLiteral("kstyle_config/hellostyleconfig")));
+    dialog.addModule(KPluginMetaData(QStringLiteral("org.kde.kdecoration3.kcm/kcm_hellodecoration.so")));
     dialog.show();
 
-    foreach( auto child, dialog.findChildren<QAbstractScrollArea*>() )
-    {
+    const auto children = dialog.findChildren<QAbstractScrollArea *>();
+    for (auto child : children) {
         child->adjustSize();
         child->viewport()->adjustSize();
     }

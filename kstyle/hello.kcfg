@@ -33,7 +33,7 @@
 
     <!-- close button -->
     <entry name="OutlineCloseButton" type = "Bool">
-        <default>true</default>
+        <default>false</default>
     </entry>
 
   </group>
@@ -108,8 +108,10 @@
       <default>true</default>
     </entry>
 
+    <!-- Direction of sort order arrow in table view headers -->
+    <!-- True means the arrow points down when biggest stuff is on top -->
     <entry name="ViewInvertSortIndicator" type="Bool">
-      <default>false</default>
+      <default>true</default>
     </entry>
 
     <!-- tab bars -->
@@ -117,8 +119,7 @@
       <default>false</default>
     </entry>
 
-    <!-- frames -->
-    <entry name="TitleWidgetDrawFrame" type="Bool">
+    <entry name="TabBarDrawHighlightedActiveTab" type="Bool">
       <default>false</default>
     </entry>
 
@@ -141,7 +142,7 @@
           <choice name="WD_MINIMAL" />
           <choice name="WD_FULL" />
       </choices>
-      <default>WD_FULL</default>
+      <default>WD_MINIMAL</default>
     </entry>
 
     <!--
@@ -160,11 +161,6 @@
     -->
     <entry name="WindowDragBlackList" type="StringList">
        <default></default>
-    </entry>
-
-    <!-- if true, move events are passed to the window manager (e.g. KWin) -->
-    <entry name="UseWMMoveResize" type="Bool">
-      <default>true</default>
     </entry>
 
     <!-- splitter proxy -->

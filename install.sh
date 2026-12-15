@@ -16,12 +16,13 @@ CORNERS_REPO="https://github.com/matinlotfali/KDE-Rounded-Corners"
 : "${PREFIX:=/usr}"
 : "${CORNERS_DIR:=$HOME/Development/KDE-Rounded-Corners}"
 
-PARTS=(decoration colors plasma icons corners)
+PARTS=(decoration colors plasma icons style corners)
 declare -A LABEL=(
     [decoration]="Window decoration, with its titlebar color effect and window menu entry"
     [colors]="Color schemes"
     [plasma]="Plasma styles"
     [icons]="Icons"
+    [style]="Application style"
     [corners]="Rounded corners effect (KDE-Rounded-Corners)"
 )
 declare -A NAME=(
@@ -29,6 +30,7 @@ declare -A NAME=(
     [colors]="color schemes"
     [plasma]="Plasma styles"
     [icons]="icons"
+    [style]="application style"
 )
 declare -A WANT=()
 
@@ -149,6 +151,7 @@ Only some parts (they combine, e.g. --decoration --icons):
   --colors                         the color schemes
   --plasma-style                   the Plasma styles
   --icons                          the icons
+  --style                          the application style
   --corners                        the rounded corners effect (KDE-Rounded-Corners)
   --no-corners                     everything but the rounded corners effect
 
@@ -176,6 +179,7 @@ while [ $# -gt 0 ]; do
         --plasma-style|--plasma-theme)
                           ACTION=install; WANT[plasma]=1; shift ;;
         --icons)          ACTION=install; WANT[icons]=1; shift ;;
+        --style)          ACTION=install; WANT[style]=1; shift ;;
         --corners)        ACTION=install; WANT[corners]=1; shift ;;
         --no-corners)     NO_CORNERS=1; shift ;;
         --apply)          [ $# -ge 2 ] || { _err "--apply takes 'dark' or 'light'"; exit 2; }
@@ -210,7 +214,7 @@ if [ "$NO_CORNERS" = 1 ]; then unset 'WANT[corners]'; fi
 _wants() { [ -n "${WANT[$1]:-}" ]; }
 
 # whether any part of this repository (rather than the corners effect) is picked
-_wants_hello() { _wants decoration || _wants colors || _wants plasma || _wants icons; }
+_wants_hello() { _wants decoration || _wants colors || _wants plasma || _wants icons || _wants style; }
 
 # ------------------------------------------------------------------ running things
 
@@ -225,20 +229,20 @@ trap _cleanup EXIT
 mkdir -p "$(dirname "$LOG")"
 : >"$LOG"
 
-# _run "what happens" command...: a spinner while it runs, its output in the log
-_run() {
+# _attempt "what happens" command...: a spinner while it runs, its output in the log; false when it fails
+_attempt() {
     local message="$1"; shift
     printf '\n==> %s\n' "$message" >>"$LOG"
 
     if [ "$VERBOSE" = 1 ]; then
         _do "$message"
-        "$@" 2>&1 | tee -a "$LOG" >&2 || { _err "$message failed, the output is in $LOG"; exit 1; }
+        "$@" 2>&1 | tee -a "$LOG" >&2 || { _err "$message failed"; return 1; }
         return 0
     fi
 
     if [ "$FANCY" = 0 ]; then
         _do "$message"
-        "$@" >>"$LOG" 2>&1 || { tail -n 30 "$LOG" >&2; _err "$message failed, the whole output is in $LOG"; exit 1; }
+        "$@" >>"$LOG" 2>&1 || { _err "$message failed"; return 1; }
         return 0
     fi
 
@@ -253,12 +257,23 @@ _run() {
     if wait "$pid"; then
         _ok "$message"
     else
-        _err "$message failed:"
-        tail -n 30 "$LOG" | _wrap | sed 's/^/    /' >&2
-        _err "The whole output is in $LOG"
-        exit 1
+        _err "$message failed"
+        return 1
     fi
 }
+
+# _run "what happens" command...: like _attempt, but a failure ends the script, with the end of the output
+_run() {
+    _attempt "$@" && return 0
+    if [ "$VERBOSE" = 0 ]; then
+        tail -n 30 "$LOG" | _wrap | sed 's/^/    /' >&2
+    fi
+    _err "The whole output is in $LOG"
+    exit 1
+}
+
+# the output of the last step in the log
+_last_step_log() { awk '/^==> /{buf=""} {buf=buf $0 "\n"} END{printf "%s", buf}' "$LOG"; }
 
 # root is only needed for the real install into the prefix
 if [ -n "${DESTDIR:-}" ]; then
@@ -327,12 +342,115 @@ SUSE_ANY=(cmake make gcc-c++ kf6-extra-cmake-modules)
 SUSE_DECORATION=(qt6-base-devel kdecoration6-devel kf6-kcolorscheme-devel kf6-kconfig-devel kf6-kcoreaddons-devel
     kf6-kguiaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kwidgetsaddons-devel)
 SUSE_OPTIONAL=(kwin6-devel)
+SUSE_STYLE=(qt6-base-devel kf6-kcolorscheme-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcoreaddons-devel
+    kf6-kguiaddons-devel kf6-ki18n-devel kf6-kiconthemes-devel kf6-kwindowsystem-devel kf6-kcmutils-devel
+    kf6-frameworkintegration-devel)
+
+_is_suse() { grep -qiE '^ID(_LIKE)?=.*suse' /etc/os-release 2>/dev/null && command -v rpm >/dev/null && command -v zypper >/dev/null; }
+
+# Tumbleweed and Slowroll are only ever updated as a whole, with zypper dup
+_is_rolling_suse() { grep -qiE '^ID=.*(tumbleweed|slowroll)' /etc/os-release 2>/dev/null; }
+
+# zypper as root; asking nothing with --yes or without a terminal
+_zypper() {
+    if [ "$INTERACTIVE" = 1 ]; then
+        sudo zypper "$@"
+    else
+        sudo zypper --non-interactive "$@"
+    fi
+}
+
+# the installed packages of a family that share one version, as "name version": all of KDE Frameworks, and
+# Qt's core modules (QtWebEngine and QtPdf count their own versions); never the debug symbols
+_family_packages() {
+    local patterns
+    case "$1" in
+        kf6) patterns=('kf6-*') ;;
+        qt6) patterns=('qt6-base*' 'qt6-declarative*') ;;
+    esac
+    rpm -qa "${patterns[@]}" --qf '%{NAME} %{VERSION}\n' 2>/dev/null \
+        | grep -vE -- '-debug(info|source) ' | grep -E ' [0-9]+\.[0-9]+\.[0-9]+$' || true
+}
+
+# the versions the packages of a family are installed at, oldest first: "_versions kf6" gives 6.32.0 6.33.0
+_versions() { _family_packages "$1" | awk '{print $2}' | sort -uV; }
+
+# the families of packages that are at more than one version: some of them were updated without the rest
+_split_families() {
+    local family
+    for family in kf6 qt6; do
+        if [ "$(_versions "$family" | wc -l)" -gt 1 ]; then echo "$family"; fi
+    done
+}
+
+UPDATED_SYSTEM=0
+
+# bring the KDE Frameworks and Qt packages back to one version: they only build (and run) together that way
+_align_versions() {
+    local split family details=""
+    split="$(_split_families)"
+    [ -n "$split" ] || return 0
+
+    for family in $split; do
+        details+="${details:+, }${family^^} at $(_versions "$family" | paste -sd ' ' | sed 's/ / and /g')"
+    done
+    _do "Some of your packages were updated without the rest ($details), and they don't build together."
+
+    if _is_rolling_suse; then
+        if ! _ask "Update the whole system with 'zypper dup', the way openSUSE Tumbleweed is updated?"; then
+            _err "hello can't build like this. Update the system with: sudo zypper dup"
+            exit 1
+        fi
+        _do "Updating the system ..."
+        _zypper dup || { _err "The system update did not finish, so hello can't build yet."; exit 1; }
+    else
+        # elsewhere: update the packages that fell behind the newest of their family
+        local behind=() newest name version
+        for family in $split; do
+            newest="$(_versions "$family" | tail -n 1)"
+            while read -r name version; do
+                if [ "$version" != "$newest" ]; then behind+=("$name"); fi
+            done < <(_family_packages "$family")
+        done
+        if ! _ask "Update the ${#behind[@]} packages that fell behind?"; then
+            _err "hello can't build like this. Update them with: sudo zypper update ${behind[*]}"
+            exit 1
+        fi
+        _zypper update "${behind[@]}" || { _err "The update did not finish, so hello can't build yet."; exit 1; }
+    fi
+    UPDATED_SYSTEM=1
+
+    if [ -n "$(_split_families)" ]; then
+        _err "The packages are still at different versions. Update the system and run this script again."
+        exit 1
+    fi
+    _ok "The packages are at one version again."
+}
+
+# install packages (or capabilities like cmake(KF6Config)) with zypper, then make sure nothing got split by it
+_install_packages() {
+    if ! _ask "hello needs $* to build. Install them with zypper?"; then
+        _err "Install them with: sudo zypper install $*"
+        exit 1
+    fi
+    _zypper install --no-recommends "$@" || { _err "zypper could not install $*."; exit 1; }
+    # a newer version of one package can pull in newer versions of a few others, but not of the rest
+    _align_versions
+}
 
 _check_dependencies() {
-    if grep -qiE '^ID(_LIKE)?=.*suse' /etc/os-release 2>/dev/null && command -v rpm >/dev/null; then
+    if _is_suse; then
+        _align_versions
+
         local wanted=("${SUSE_ANY[@]}") packages=() optional=() p
         if _wants decoration; then wanted+=("${SUSE_DECORATION[@]}"); fi
-        for p in "${wanted[@]}"; do rpm -q "$p" >/dev/null 2>&1 || packages+=("$p"); done
+        if _wants style; then wanted+=("${SUSE_STYLE[@]}"); fi
+        local seen=" "
+        for p in "${wanted[@]}"; do
+            [[ "$seen" == *" $p "* ]] && continue
+            seen+="$p "
+            rpm -q "$p" >/dev/null 2>&1 || packages+=("$p")
+        done
         if _wants decoration; then
             for p in "${SUSE_OPTIONAL[@]}"; do rpm -q "$p" >/dev/null 2>&1 || optional+=("$p"); done
         fi
@@ -342,15 +460,9 @@ _check_dependencies() {
             if [ "$INTERACTIVE" = 1 ] && _ask "Install ${optional[*]} too?"; then packages+=("${optional[@]}"); fi
         fi
         if [ ${#packages[@]} -gt 0 ]; then
-            if [ "$INTERACTIVE" = 1 ] && _ask "hello needs ${packages[*]} to build. Install them with zypper?"; then
-                sudo zypper install --no-recommends "${packages[@]}"
-            else
-                _err "hello needs these packages to build: ${packages[*]}"
-                _err "Install them with: sudo zypper install ${packages[*]}"
-                exit 1
-            fi
+            _install_packages "${packages[@]}"
         fi
-    elif _wants decoration; then
+    elif _wants decoration || _wants style; then
         _do "The build dependencies can't be checked on your system: if the build fails, the README lists them."
     fi
 
@@ -360,22 +472,66 @@ _check_dependencies() {
         || { _err "A C++ compiler is needed to build hello."; exit 1; }
 }
 
+# what the last CMake run could not find, as zypper capabilities: cmake(KF6ColorScheme), cmake(KDecoration3), ...
+_cmake_missing() {
+    local log family rest component
+    log="$(_last_step_log)"
+    # Could NOT find KF6 (missing: ColorScheme ConfigWidgets)
+    while read -r _ _ _ family _ rest; do
+        for component in ${rest%)}; do echo "cmake($family$component)"; done
+    done < <(grep -oE 'Could NOT find (KF6|Qt6) \(missing: [^)]*\)' <<<"$log" || true)
+    # Could NOT find KF6KCMUtils (...), and: no package configuration file provided by "KDecoration3"
+    grep -oE 'Could NOT find [A-Za-z0-9_]+' <<<"$log" | awk '{print $4}' | grep -vxE 'KF6|Qt6' | sed 's/.*/cmake(&)/' || true
+    grep -oE 'configuration file provided by "[A-Za-z0-9_]+"' <<<"$log" | sed -E 's/.*"(.*)"/cmake(\1)/' || true
+}
+
+# configure, and when that fails for packages, set them right and try again
+_configure() {
+    local build="$1"; shift
+    _attempt "Configuring hello${VERSION:+ $VERSION}" cmake "$@" && return 0
+
+    if _is_suse; then
+        local log fixed=0 missing=()
+        log="$(_last_step_log)"
+        if grep -q 'compatible with requested version' <<<"$log" && [ -n "$(_split_families)" ]; then
+            _align_versions
+            fixed=1
+        fi
+        mapfile -t missing < <(_cmake_missing | sort -u)
+        if [ ${#missing[@]} -gt 0 ]; then
+            _install_packages "${missing[@]}"
+            fixed=1
+        fi
+        if [ "$fixed" = 1 ]; then
+            # forget what the failed run found and did not find
+            rm -f "$build/CMakeCache.txt"
+            _run "Configuring hello${VERSION:+ $VERSION} again" cmake "$@"
+            return 0
+        fi
+    fi
+
+    [ "$VERBOSE" = 1 ] || tail -n 30 "$LOG" | _wrap | sed 's/^/    /' >&2
+    _err "The whole output is in $LOG"
+    exit 1
+}
+
 # ------------------------------------------------------------------ installing
 
 _onoff() { if _wants "$1"; then echo ON; else echo OFF; fi; }
 
 _install_hello() {
     local build="$SRC/build" names=() p
-    for p in decoration colors plasma icons; do if _wants "$p"; then names+=("${NAME[$p]}"); fi; done
+    for p in decoration colors plasma icons style; do if _wants "$p"; then names+=("${NAME[$p]}"); fi; done
 
-    _run "Configuring hello${VERSION:+ $VERSION}" cmake -S "$SRC" -B "$build" \
+    _configure "$build" -S "$SRC" -B "$build" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX="$PREFIX" \
         -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
         -DWITH_WINDOW_DECORATION="$(_onoff decoration)" \
         -DWITH_COLOR_SCHEME="$(_onoff colors)" \
         -DWITH_PLASMA_THEME="$(_onoff plasma)" \
-        -DWITH_ICONS="$(_onoff icons)"
+        -DWITH_ICONS="$(_onoff icons)" \
+        -DWITH_APPLICATION_STYLE="$(_onoff style)"
     _run "Building hello" cmake --build "$build" -j"$(nproc)"
     _get_root
     local list; list="$(printf '%s, ' "${names[@]}")"
@@ -503,6 +659,9 @@ _install() {
 
     if [ -n "${DESTDIR:-}" ]; then _ok "Staged install into $DESTDIR done."; return 0; fi
     _ok "All done, enjoy hello."
+    if [ "$UPDATED_SYSTEM" = 1 ]; then
+        _do "The system was updated on the way: log out and back in, or restart, so everything runs the new versions."
+    fi
     if [ -z "$APPLY" ] && { _wants decoration || _wants colors || _wants plasma; }; then
         cat >&2 <<'EOF'
 

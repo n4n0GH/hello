@@ -8,9 +8,9 @@ option(WITH_COLOR_SCHEME      "Install the color schemes"          ON)
 option(WITH_PLASMA_THEME      "Install the Plasma themes"          ON)
 option(WITH_WINDOW_DECORATION "Build the KWin window decoration"   ON)
 option(WITH_ICONS             "Install the icons"                  ON)
-# The application style (kstyle/) was never finished and is still Qt5 code;
-# it is not part of the build. The old kwin-effects/ shader was dropped in
-# favour of KDE-Rounded-Corners, see README.md.
+option(WITH_APPLICATION_STYLE "Build the application style"        ON)
+# The old kwin-effects/ shader was dropped in favour of KDE-Rounded-Corners,
+# see README.md.
 
 find_package(ECM ${KF6_MIN_VERSION} REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
@@ -39,6 +39,10 @@ endif()
 
 if(WITH_ICONS)
   add_subdirectory(icons)
+endif()
+
+if(WITH_APPLICATION_STYLE)
+  add_subdirectory(kstyle)
 endif()
 
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)
