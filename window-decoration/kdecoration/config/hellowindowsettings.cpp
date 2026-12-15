@@ -10,6 +10,7 @@ exception dialog for the window, saves the result and quits.
 */
 
 #include "hello.h"
+#include "helloconfigsync.h"
 #include "helloexceptiondialog.h"
 #include "helloexceptionlist.h"
 #include "hellosettings.h"
@@ -119,7 +120,7 @@ namespace Hello
             {
                 if( isNew ) exceptions.append( exception );
                 ExceptionList( exceptions ).writeConfig( config );
-                config->sync();
+                syncConfigNow( *config );
 
                 // have KWin and the decoration read the settings again, as the settings module does
                 QDBusConnection::sessionBus().send( QDBusMessage::createSignal( QStringLiteral( "/KWin" ), QStringLiteral( "org.kde.KWin" ), QStringLiteral( "reloadConfig" ) ) );

@@ -24,6 +24,7 @@
 //////////////////////////////////////////////////////////////////////////////
 
 #include "helloconfigwidget.h"
+#include "helloconfigsync.h"
 #include "helloexceptionlist.h"
 #include "hellosettings.h"
 
@@ -231,7 +232,7 @@ namespace Hello
         ExceptionList( exceptions ).writeConfig( m_configuration );
 
         // sync configuration
-        m_configuration->sync();
+        syncConfigNow( *m_configuration );
         setChanged( false );
 
         // needed to tell kwin to reload when running from external kcmshell
@@ -291,7 +292,7 @@ namespace Hello
         if( plugins.hasKey( key ) && !plugins.readEntry( key, true ) )
         {
             plugins.writeEntry( key, true );
-            kwinrc->sync();
+            syncConfigNow( *kwinrc );
         }
 
         // loading an effect that is loaded already does nothing
