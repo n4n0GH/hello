@@ -57,7 +57,7 @@ You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development
 ### Install script
 
 ```
-git clone -b plasma6 https://github.com/n4n0GH/hello
+git clone https://github.com/n4n0GH/hello
 cd hello
 ./install.sh
 ```
