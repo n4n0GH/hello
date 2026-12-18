@@ -11,16 +11,18 @@
 set -euo pipefail
 
 REPO="n4n0GH/hello"
+SPLASH_ID="hello.splash"
 CORNERS_REPO="https://github.com/matinlotfali/KDE-Rounded-Corners"
 
 : "${PREFIX:=/usr}"
 : "${CORNERS_DIR:=$HOME/Development/KDE-Rounded-Corners}"
 
-PARTS=(decoration colors plasma icons style corners)
+PARTS=(decoration colors plasma splash icons style corners)
 declare -A LABEL=(
     [decoration]="Window decoration, with its titlebar color effect and window menu entry"
     [colors]="Color schemes"
     [plasma]="Plasma styles"
+    [splash]="Splash screen"
     [icons]="Icons"
     [style]="Application style"
     [corners]="Rounded corners effect (KDE-Rounded-Corners)"
@@ -29,6 +31,7 @@ declare -A NAME=(
     [decoration]="window decoration"
     [colors]="color schemes"
     [plasma]="Plasma styles"
+    [splash]="splash screen"
     [icons]="icons"
     [style]="application style"
 )
@@ -150,13 +153,14 @@ Only some parts (they combine, e.g. --decoration --icons):
   --decoration                     the window decoration, with its titlebar color effect and window menu entry
   --colors                         the color schemes
   --plasma-style                   the Plasma styles
+  --splash                         the splash screen
   --icons                          the icons
   --style                          the application style
   --corners                        the rounded corners effect (KDE-Rounded-Corners)
   --no-corners                     everything but the rounded corners effect
 
 More:
-  --apply dark|light               afterwards switch decoration, colors and Plasma style to hello
+  --apply dark|light               afterwards switch decoration, colors, Plasma style and splash screen to hello
   --corners-dir DIR                KDE-Rounded-Corners checkout (default: ~/Development/KDE-Rounded-Corners)
   --uninstall                      remove what this script installed of hello (not the corners effect)
   -y, --yes                        ask nothing, go with the defaults
@@ -178,6 +182,8 @@ while [ $# -gt 0 ]; do
         --colors)         ACTION=install; WANT[colors]=1; shift ;;
         --plasma-style|--plasma-theme)
                           ACTION=install; WANT[plasma]=1; shift ;;
+        --splash|--splash-screen)
+                          ACTION=install; WANT[splash]=1; shift ;;
         --icons)          ACTION=install; WANT[icons]=1; shift ;;
         --style)          ACTION=install; WANT[style]=1; shift ;;
         --corners)        ACTION=install; WANT[corners]=1; shift ;;
@@ -214,7 +220,7 @@ if [ "$NO_CORNERS" = 1 ]; then unset 'WANT[corners]'; fi
 _wants() { [ -n "${WANT[$1]:-}" ]; }
 
 # whether any part of this repository (rather than the corners effect) is picked
-_wants_hello() { _wants decoration || _wants colors || _wants plasma || _wants icons || _wants style; }
+_wants_hello() { _wants decoration || _wants colors || _wants plasma || _wants splash || _wants icons || _wants style; }
 
 # ------------------------------------------------------------------ running things
 
@@ -521,7 +527,7 @@ _onoff() { if _wants "$1"; then echo ON; else echo OFF; fi; }
 
 _install_hello() {
     local build="$SRC/build" names=() p
-    for p in decoration colors plasma icons style; do if _wants "$p"; then names+=("${NAME[$p]}"); fi; done
+    for p in decoration colors plasma splash icons style; do if _wants "$p"; then names+=("${NAME[$p]}"); fi; done
 
     _configure "$build" -S "$SRC" -B "$build" \
         -DCMAKE_BUILD_TYPE=Release \
@@ -530,6 +536,7 @@ _install_hello() {
         -DWITH_WINDOW_DECORATION="$(_onoff decoration)" \
         -DWITH_COLOR_SCHEME="$(_onoff colors)" \
         -DWITH_PLASMA_THEME="$(_onoff plasma)" \
+        -DWITH_SPLASH_SCREEN="$(_onoff splash)" \
         -DWITH_ICONS="$(_onoff icons)" \
         -DWITH_APPLICATION_STYLE="$(_onoff style)"
     _run "Building hello" cmake --build "$build" -j"$(nproc)"
@@ -589,8 +596,8 @@ _install_corners() {
 # the menu asks which look to switch to, when a part of it was installed
 _ask_apply() {
     if [ "$INTERACTIVE" = 0 ] || [ -n "$APPLY" ] || [ -n "${DESTDIR:-}" ]; then return 0; fi
-    _wants decoration || _wants colors || _wants plasma || return 0
-    local question="Switch decoration, colors and Plasma style to hello now?"
+    _wants decoration || _wants colors || _wants plasma || _wants splash || return 0
+    local question="Switch decoration, colors, Plasma style and splash screen to hello now?"
     _out "$question"
     while true; do
         _inp "$(_key Dark)"
@@ -624,6 +631,11 @@ _activate() {
         else
             plasma-apply-colorscheme HelloLight >/dev/null 2>&1 || true
             plasma-apply-desktoptheme hellolight >/dev/null 2>&1 || true
+        fi
+        # the splash screen is the same for dark and light, and only switched to when it is installed
+        if [ -f "$PREFIX/share/plasma/look-and-feel/$SPLASH_ID/metadata.json" ]; then
+            kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML
+            kwriteconfig6 --file ksplashrc --group KSplash --key Theme "$SPLASH_ID"
         fi
     fi
 
@@ -662,13 +674,14 @@ _install() {
     if [ "$UPDATED_SYSTEM" = 1 ]; then
         _do "The system was updated on the way: log out and back in, or restart, so everything runs the new versions."
     fi
-    if [ -z "$APPLY" ] && { _wants decoration || _wants colors || _wants plasma; }; then
+    if [ -z "$APPLY" ] && { _wants decoration || _wants colors || _wants plasma || _wants splash; }; then
         cat >&2 <<'EOF'
 
     Nothing was switched over. Pick the pieces in System Settings:
       Colors & Themes > Window Decorations > hello   (pencil icon opens its settings)
       Colors & Themes > Colors                > HelloDark / HelloLight
       Colors & Themes > Plasma Style          > hello dark / hello light
+      Colors & Themes > Splash Screen         > hello
     or run this script again with --apply dark|light.
 EOF
     fi
@@ -703,7 +716,7 @@ _uninstall() {
     fi
 
     _do "This removes the $(wc -l <"$MANIFEST") files hello installed (the rounded corners effect stays)."
-    _do "Switch away from hello's decoration, colors and Plasma style first, or Plasma falls back to its defaults."
+    _do "Switch away from hello's decoration, colors, Plasma style and splash screen first, or Plasma falls back to its defaults."
     if ! _ask "Remove hello?"; then _do "Exiting ..."; exit 0; fi
     _get_root
 
@@ -716,6 +729,11 @@ _uninstall() {
         _kwin_call /Effects unloadEffect hellotitlebarcolor
         _kwin_call /Scripting unloadScript hellowindowsettings
         _kwin_call /KWin reconfigure
+        # back to the default splash screen, when hello's was picked and is gone now
+        if [ "$(kreadconfig6 --file ksplashrc --group KSplash --key Theme 2>/dev/null)" = "$SPLASH_ID" ] \
+            && [ ! -e "$PREFIX/share/plasma/look-and-feel/$SPLASH_ID/metadata.json" ]; then
+            kwriteconfig6 --file ksplashrc --group KSplash --key Theme --delete
+        fi
     fi
     _ok "hello is gone. Thanks for trying it."
 }

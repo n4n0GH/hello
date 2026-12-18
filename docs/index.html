@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>hello. documentation</title>
-    <meta name="description" content="Documentation for hello., the color schemes, window decoration, Plasma styles and icons for KDE Plasma 6.">
+    <meta name="description" content="Documentation for hello., the color schemes, window decoration, Plasma styles, splash screen, application style and icons for KDE Plasma 6.">
     <link rel="icon" href="hello_icon.png">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -52,6 +52,7 @@
         <ul>
             <li><a href="#color-schemes">Color schemes</a></li>
             <li><a href="#plasma-styles">Plasma styles</a></li>
+            <li><a href="#splash">Splash screen</a></li>
             <li><a href="#app-style">Application style</a></li>
             <li><a href="#icons">Icons</a></li>
             <li><a href="#troubleshooting">Troubleshooting</a></li>
@@ -63,7 +64,7 @@
 <main id="top">
 
 <h1>hello.</h1>
-<p class="lead">A compilation of color schemes, a window decoration, Plasma styles, an application style and icons for the KDE Plasma desktop. It is unopinionated, putting <em>you</em> in charge.</p>
+<p class="lead">A compilation of color schemes, a window decoration, Plasma styles, a splash screen, an application style and icons for the KDE Plasma desktop. It is unopinionated, putting <em>you</em> in charge.</p>
 
 <p>hello. 2.x is made for Plasma 6 on Wayland (developed against Plasma 6.8 and Qt 6, and works on 6.6 and 6.7 too, except for taking the titlebar color from the window contents, which needs KWin 6.8). It consists of independent parts, so you can use all of them or just the ones you like:</p>
 
@@ -71,6 +72,7 @@
     <a class="card" href="#decoration"><strong>Window decoration</strong><span>Granular control over titlebar, buttons, shadows and colors, per window if you want.</span></a>
     <a class="card" href="#color-schemes"><strong>Color schemes</strong><span>HelloLight and HelloDark.</span></a>
     <a class="card" href="#plasma-styles"><strong>Plasma styles</strong><span>hello light and hello dark, for panels and widgets.</span></a>
+    <a class="card" href="#splash"><strong>Splash screen</strong><span>"hello." written out while Plasma starts.</span></a>
     <a class="card" href="#app-style"><strong>Application style</strong><span>The look of El Capitan for the apps: tabs, sidebars, buttons.</span></a>
     <a class="card" href="#icons"><strong>Icons</strong><span>Monochrome icons that follow your color scheme.</span></a>
 </div>
@@ -112,11 +114,12 @@ cd hello
     <tr><td><code>--decoration</code></td><td>Only the window decoration, with its titlebar color effect and window menu entry.</td></tr>
     <tr><td><code>--colors</code></td><td>Only the color schemes.</td></tr>
     <tr><td><code>--plasma-style</code></td><td>Only the Plasma styles.</td></tr>
+    <tr><td><code>--splash</code></td><td>Only the splash screen.</td></tr>
     <tr><td><code>--icons</code></td><td>Only the icons.</td></tr>
     <tr><td><code>--style</code></td><td>Only the application style.</td></tr>
     <tr><td><code>--corners</code></td><td>Only the rounded corners effect (KDE-Rounded-Corners).</td></tr>
     <tr><td><code>--no-corners</code></td><td>Everything but the rounded corners effect.</td></tr>
-    <tr><td><code>--apply dark</code>, <code>--apply light</code></td><td>Afterwards, switch decoration, colors and Plasma style to hello.</td></tr>
+    <tr><td><code>--apply dark</code>, <code>--apply light</code></td><td>Afterwards, switch decoration, colors, Plasma style and splash screen to hello.</td></tr>
     <tr><td><code>--corners-dir DIR</code></td><td>Where the KDE-Rounded-Corners checkout is (default <code>~/Development/KDE-Rounded-Corners</code>).</td></tr>
     <tr><td><code>--uninstall</code></td><td>Remove hello. again, see <a href="#uninstall">Uninstalling</a>.</td></tr>
     <tr><td><code>-y</code>, <code>--yes</code></td><td>Ask nothing and go with the defaults.</td></tr>
@@ -139,14 +142,14 @@ sudo zypper install kf6-kconfigwidgets-devel kf6-kiconthemes-devel kf6-kwindowsy
 <p>The install script checks these for you and offers to install what's missing.</p>
 
 <h4>Other distributions</h4>
-<p>You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks ColorScheme, Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional, and need to be from KWin 6.8 or newer: without them the titlebar can't take the color of the window contents. The application style also needs the KF6 frameworks ConfigWidgets, IconThemes and WindowSystem; FrameworkIntegration is optional, for its KDE specific features. The color schemes, Plasma styles and icons need only CMake, extra-cmake-modules and a compiler.</p>
+<p>You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks ColorScheme, Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional, and need to be from KWin 6.8 or newer: without them the titlebar can't take the color of the window contents. The application style also needs the KF6 frameworks ConfigWidgets, IconThemes and WindowSystem; FrameworkIntegration is optional, for its KDE specific features. The color schemes, Plasma styles, splash screen and icons need only CMake, extra-cmake-modules and a compiler.</p>
 <p>If you know the package names for your distribution, a <a href="https://github.com/n4n0GH/hello/pulls">pull request</a> adding them is very welcome.</p>
 
 <h3 id="install-manual">Manual installation</h3>
 <pre><code>cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
 cmake --build build -j
 sudo cmake --install build</code></pre>
-<p>Single parts can be left out with <code>-DWITH_WINDOW_DECORATION=OFF</code>, <code>-DWITH_COLOR_SCHEME=OFF</code>, <code>-DWITH_PLASMA_THEME=OFF</code>, <code>-DWITH_APPLICATION_STYLE=OFF</code> and <code>-DWITH_ICONS=OFF</code>.</p>
+<p>Single parts can be left out with <code>-DWITH_WINDOW_DECORATION=OFF</code>, <code>-DWITH_COLOR_SCHEME=OFF</code>, <code>-DWITH_PLASMA_THEME=OFF</code>, <code>-DWITH_SPLASH_SCREEN=OFF</code>, <code>-DWITH_APPLICATION_STYLE=OFF</code> and <code>-DWITH_ICONS=OFF</code>.</p>
 
 <!-- ============================================================ apply -->
 
@@ -158,9 +161,10 @@ sudo cmake --install build</code></pre>
     <tr><td>Window decoration</td><td class="wrap"><span class="path">Colors &amp; Themes › Window Decorations</span> › hello. The pencil icon on the entry opens its settings.</td></tr>
     <tr><td>Color scheme</td><td class="wrap"><span class="path">Colors &amp; Themes › Colors</span> › HelloDark or HelloLight</td></tr>
     <tr><td>Plasma style</td><td class="wrap"><span class="path">Colors &amp; Themes › Plasma Style</span> › hello dark or hello light</td></tr>
+    <tr><td>Splash screen</td><td class="wrap"><span class="path">Colors &amp; Themes › Splash Screen</span> › hello</td></tr>
     <tr><td>Application style</td><td class="wrap"><span class="path">Colors &amp; Themes › Application Style</span> › hello. The <em>Configure…</em> button opens its settings.</td></tr>
 </table>
-<p>None of them needs a restart of KWin or Plasma.</p>
+<p>None of them needs a restart of KWin or Plasma. The splash screen shows from the next login on.</p>
 
 <!-- ============================================================ updating -->
 
@@ -178,7 +182,7 @@ sudo cmake --install build</code></pre>
 
 <h2 id="uninstall">Uninstalling</h2>
 
-<p>First switch away from hello's decoration, color scheme, Plasma style and application style, then:</p>
+<p>First switch away from hello's decoration, color scheme, Plasma style, splash screen and application style, then:</p>
 <pre><code>./install.sh --uninstall</code></pre>
 <p>This removes every file the install script ever installed of hello. (it keeps the list in <code>~/.local/share/hello/installed-files.txt</code>), also when you updated single parts in between. KDE-Rounded-Corners stays; it has its own uninstall target.</p>
 <p>After a manual installation, <code>sudo cmake --build build --target uninstall</code> removes what the last <code>cmake --install</code> installed.</p>
@@ -324,6 +328,13 @@ sudo cmake --install build</code></pre>
 <h2 id="plasma-styles">Plasma styles</h2>
 
 <p><strong>hello light</strong> and <strong>hello dark</strong>, for panels, widgets and popups, under <span class="path">System Settings › Colors &amp; Themes › Plasma Style</span>. They complement the color schemes of the same name.</p>
+
+<!-- ============================================================ splash screen -->
+
+<h2 id="splash">Splash screen</h2>
+
+<p>While Plasma starts, the splash screen writes "hello." by hand on a dark background, with a thin bar below that fills up as the login goes on. Pick it under <span class="path">System Settings › Colors &amp; Themes › Splash Screen</span> › hello. The play button on its entry there previews it without logging out.</p>
+<p>On a slow login the written word stays until the desktop is ready. With animations turned off (<span class="path">General Behavior › Animation speed</span> at <em>Instant</em>), it shows the written word right away.</p>
 
 <!-- ============================================================ application style -->
 

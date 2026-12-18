@@ -16,6 +16,7 @@ The `plasma6` branch brings hello. back to life on current systems (developed ag
 | [**Window Decoration**](window-decoration)<br/>Allowing for granular customization, yet looking absolutely astonishing in every setting. | Ported from KDecoration2/Qt5 to KDecoration3/Qt6. The settings page is its own plugin now, picking a window for a window-specific override works on Wayland, and the X11-only resize handle is gone. |
 | [**Plasma Theme**](plasma-theme)<br/>Completing your desktop experience with a well balanced and elegant Plasma theme, complementing your light or dark color scheme. | Works. Metadata converted to the `metadata.json` + `plasmarc` format. |
 | **Effects** | The `helloshaders` effect is gone. KWin can round the corners of the window contents itself these days and the decoration simply asks it to, so bottom corners are round out of the box. For outlines and everything else there is [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners), see below. |
+| [**Splash Screen**](splashscreen)<br/>Writing "hello." by hand while Plasma starts. | New for Plasma 6. A slow login keeps the written word on screen until the desktop is ready. |
 | [**Application Style**](kstyle)<br/>Bringing the look of El Capitan to Qt and KDE apps, from buttons and tabs to sidebars. | New for Plasma 6, based on Breeze 6.8.4. See below. |
 
 ### Rounded corners
@@ -77,11 +78,12 @@ Options skip the menu:
 ./install.sh --decoration         # only the window decoration (with its titlebar color effect and window menu entry)
 ./install.sh --colors             # only the color schemes
 ./install.sh --plasma-style       # only the Plasma styles
+./install.sh --splash             # only the splash screen
 ./install.sh --icons              # only the icons
 ./install.sh --style              # only the application style
 ./install.sh --corners            # only the rounded corners effect
 ./install.sh --no-corners         # everything but the rounded corners effect
-./install.sh --apply dark         # also switch decoration, colors and Plasma style to hello dark
+./install.sh --apply dark         # also switch decoration, colors, Plasma style and splash screen to hello dark
 ./install.sh --apply light        # same, light
 ./install.sh --corners-dir DIR    # KDE-Rounded-Corners lives somewhere else
 ./install.sh --uninstall          # remove hello again
@@ -99,9 +101,9 @@ cmake --build build -j
 sudo cmake --install build
 ```
 
-Then pick the pieces in System Settings under *Colors & Themes*: *Window Decorations*, *Colors*, *Plasma Style* and *Application Style*. No need to restart KWin.
+Then pick the pieces in System Settings under *Colors & Themes*: *Window Decorations*, *Colors*, *Plasma Style*, *Splash Screen* and *Application Style*. No need to restart KWin.
 
-Single parts can be left out with `-DWITH_COLOR_SCHEME=OFF`, `-DWITH_PLASMA_THEME=OFF`, `-DWITH_WINDOW_DECORATION=OFF`, `-DWITH_ICONS=OFF` and `-DWITH_APPLICATION_STYLE=OFF`.
+Single parts can be left out with `-DWITH_COLOR_SCHEME=OFF`, `-DWITH_PLASMA_THEME=OFF`, `-DWITH_SPLASH_SCREEN=OFF`, `-DWITH_WINDOW_DECORATION=OFF`, `-DWITH_ICONS=OFF` and `-DWITH_APPLICATION_STYLE=OFF`.
 
 ### Uninstall
 

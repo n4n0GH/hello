@@ -6,6 +6,7 @@ set(KF6_MIN_VERSION "6.0.0")
 
 option(WITH_COLOR_SCHEME      "Install the color schemes"          ON)
 option(WITH_PLASMA_THEME      "Install the Plasma themes"          ON)
+option(WITH_SPLASH_SCREEN     "Install the splash screen"          ON)
 option(WITH_WINDOW_DECORATION "Build the KWin window decoration"   ON)
 option(WITH_ICONS             "Install the icons"                  ON)
 option(WITH_APPLICATION_STYLE "Build the application style"        ON)
@@ -31,6 +32,10 @@ endif()
 
 if(WITH_PLASMA_THEME)
   add_subdirectory(plasma-theme)
+endif()
+
+if(WITH_SPLASH_SCREEN)
+  add_subdirectory(splashscreen)
 endif()
 
 if(WITH_WINDOW_DECORATION)
