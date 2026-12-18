@@ -186,6 +186,14 @@
         <default>100</default>
     </entry>
 
+    <!-- space above and below the text of push buttons, tool buttons, combo boxes, line edits and spin boxes,
+         in pixels: 6 keeps Breeze's sizes, less makes the controls thinner -->
+    <entry name="ControlPadding" type="Int">
+        <default>6</default>
+        <min>0</min>
+        <max>12</max>
+    </entry>
+
   </group>
 
 </kcfg>

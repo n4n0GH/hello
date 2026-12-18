@@ -393,6 +393,26 @@ private:
 
     //@}
 
+    //*@name vertical padding of form controls, from the "Padding in buttons and fields" setting
+    //@{
+
+    //* how far the setting moves the vertical margins of the controls from Breeze's: negative makes them thinner
+    static int controlPaddingDelta();
+
+    //* margin between the frame and the contents of push buttons and tool buttons, above and below
+    static int buttonMarginHeight();
+
+    //* margin between the outer edge and the text of a line edit, combo box or spin box, above and below
+    static int fieldMarginHeight(int frameWidth);
+
+    //* how much less height than Breeze a framed field needs before it is drawn without its frame
+    static int fieldFlatnessDelta()
+    {
+        return 2 * qMin(0, controlPaddingDelta());
+    }
+
+    //@}
+
     //* adjust rect based on provided margins
     QRect insideMargin(const QRect &r, int margin) const
     {
@@ -492,6 +512,9 @@ private:
     //@{
     ScrollBarButtonType _addLineButtons = SingleButton;
     ScrollBarButtonType _subLineButtons = SingleButton;
+
+    //* the padding in buttons and fields the widgets are laid out with, -1 before the configuration is loaded
+    int _controlPadding = -1;
     //@}
 
     //* focus frame

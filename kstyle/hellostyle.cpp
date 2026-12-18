@@ -2231,6 +2231,40 @@ void Style::loadConfiguration()
     // widget explorer
     _widgetExplorer->setEnabled(StyleConfigData::widgetExplorerEnabled());
     _widgetExplorer->setDrawWidgetRects(StyleConfigData::drawWidgetRects());
+
+    // the padding in buttons and fields changes their size hints, which widgets cache until the style changes:
+    // tell the open ones, like QApplication::setStyle() does, so their windows are laid out again
+    const int controlPadding = StyleConfigData::controlPadding();
+    if (_controlPadding != controlPadding) {
+        const bool laidOut = _controlPadding >= 0;
+        _controlPadding = controlPadding;
+        if (laidOut) {
+            const auto widgets = QApplication::allWidgets();
+            for (QWidget *widget : widgets) {
+                QEvent event(QEvent::StyleChange);
+                QCoreApplication::sendEvent(widget, &event);
+            }
+        }
+    }
+}
+
+//___________________________________________________________________________________________________________________
+int Style::controlPaddingDelta()
+{
+    return StyleConfigData::controlPadding() - Metrics::Button_MarginWidth;
+}
+
+//___________________________________________________________________________________________________________________
+int Style::buttonMarginHeight()
+{
+    return qMax(0, Metrics::Button_MarginWidth + controlPaddingDelta());
+}
+
+//___________________________________________________________________________________________________________________
+int Style::fieldMarginHeight(int frameWidth)
+{
+    // never into the frame itself
+    return qMax(int(Metrics::Frame_FrameWidth), frameWidth + controlPaddingDelta());
 }
 
 //___________________________________________________________________________________________________________________
@@ -2265,8 +2299,9 @@ QRect Style::lineEditContentsRect(const QStyleOption *option, const QWidget *wid
 
     // take out margins if there is enough room
     const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
-    if (rect.height() >= option->fontMetrics.height() + 2 * frameWidth) {
-        return insideMargin(rect, frameWidth);
+    const int marginHeight(fieldMarginHeight(frameWidth));
+    if (rect.height() >= option->fontMetrics.height() + 2 * marginHeight) {
+        return insideMargin(rect, frameWidth, marginHeight);
     } else {
         return rect;
     }
@@ -3090,8 +3125,9 @@ QRect Style::comboBoxSubControlRect(const QStyleOptionComplex *option, SubContro
         labelRect = QRect(rect.left(), rect.top(), rect.width() - Metrics::MenuButton_IndicatorWidth, rect.height());
 
         // remove margins
-        if (!flat && rect.height() >= option->fontMetrics.height() + 2 * frameWidth) {
-            labelRect.adjust(frameWidth, frameWidth, 0, -frameWidth);
+        const int marginHeight(fieldMarginHeight(frameWidth));
+        if (!flat && rect.height() >= option->fontMetrics.height() + 2 * marginHeight) {
+            labelRect.adjust(frameWidth, marginHeight, 0, -marginHeight);
         }
 
         return visualRect(option, labelRect);
@@ -3124,7 +3160,7 @@ QRect Style::spinBoxSubControlRect(const QStyleOptionComplex *option, SubControl
     case SC_SpinBoxUp:
     case SC_SpinBoxDown: {
         // take out frame width
-        if (!flat && rect.height() >= 2 * Metrics::Frame_FrameWidth + Metrics::SpinBox_ArrowButtonWidth) {
+        if (!flat && rect.height() >= 2 * Metrics::Frame_FrameWidth + Metrics::SpinBox_ArrowButtonWidth + fieldFlatnessDelta()) {
             rect = insideMargin(rect, Metrics::Frame_FrameWidth);
         }
 
@@ -3151,8 +3187,9 @@ QRect Style::spinBoxSubControlRect(const QStyleOptionComplex *option, SubControl
 
         // remove right side line editor margins
         const int frameWidth(pixelMetric(PM_SpinBoxFrameWidth, option, widget));
-        if (!flat && labelRect.height() >= option->fontMetrics.height() + 2 * frameWidth) {
-            labelRect.adjust(frameWidth, frameWidth, showButtons ? 0 : -frameWidth, -frameWidth);
+        const int marginHeight(fieldMarginHeight(frameWidth));
+        if (!flat && labelRect.height() >= option->fontMetrics.height() + 2 * marginHeight) {
+            labelRect.adjust(frameWidth, marginHeight, showButtons ? 0 : -frameWidth, -marginHeight);
         }
 
         return visualRect(option, labelRect);
@@ -3429,7 +3466,7 @@ QSize Style::lineEditSizeFromContents(const QStyleOption *option, const QSize &c
 
     const bool flat(frameOption->lineWidth == 0);
     const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
-    return flat ? contentsSize : expandSize(contentsSize, frameWidth);
+    return flat ? contentsSize : expandSize(contentsSize, frameWidth, fieldMarginHeight(frameWidth));
 }
 
 //______________________________________________________________
@@ -3449,7 +3486,7 @@ QSize Style::comboBoxSizeFromContents(const QStyleOption *option, const QSize &c
 
     // add relevant margin
     const int frameWidth(pixelMetric(PM_ComboBoxFrameWidth, option, widget));
-    size = expandSize(size, frameWidth);
+    size = expandSize(size, frameWidth, fieldMarginHeight(frameWidth));
 
     // add button width and spacing
     size.rwidth() += Metrics::MenuButton_IndicatorWidth + 2;
@@ -3475,7 +3512,7 @@ QSize Style::spinBoxSizeFromContents(const QStyleOption *option, const QSize &co
     // add editor margins
     const int frameWidth(pixelMetric(PM_SpinBoxFrameWidth, option, widget));
     if (!flat) {
-        size = expandSize(size, frameWidth);
+        size = expandSize(size, frameWidth, fieldMarginHeight(frameWidth));
     }
 
     // make sure there is enough height for the button
@@ -3638,7 +3675,7 @@ QSize Style::pushButtonSizeFromContents(const QStyleOption *option, const QSize 
     }
 
     // expand with buttons margin
-    size = expandSize(size, Metrics::Button_MarginWidth);
+    size = expandSize(size, Metrics::Button_MarginWidth, buttonMarginHeight());
 
     // make sure buttons have a minimum width
     if (hasText) {
@@ -3670,9 +3707,11 @@ QSize Style::toolButtonSizeFromContents(const QStyleOption *option, const QSize 
         size.rwidth() += Metrics::MenuButton_IndicatorWidth;
     }
 
+    // flat ones in toolbars keep their size, framed ones follow the padding of push buttons
     const int marginWidth(autoRaise ? Metrics::ToolButton_MarginWidth : Metrics::Button_MarginWidth + Metrics::Frame_FrameWidth);
+    const int marginHeight(autoRaise ? Metrics::ToolButton_MarginWidth : buttonMarginHeight() + Metrics::Frame_FrameWidth);
 
-    size = expandSize(size, marginWidth);
+    size = expandSize(size, marginWidth, marginHeight);
 
     return size;
 }
@@ -4137,7 +4176,7 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     }
 
     // make sure there is enough room to render frame
-    if (rect.height() < 2 * Metrics::LineEdit_FrameWidth + option->fontMetrics.height()) {
+    if (rect.height() < 2 * fieldMarginHeight(Metrics::LineEdit_FrameWidth) + option->fontMetrics.height()) {
         const auto &background = palette.color(QPalette::Base);
 
         painter->setPen(Qt::NoPen);
@@ -7937,7 +7976,7 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
     // frame
     if (option->subControls & SC_ComboBoxFrame) {
         if (editable) {
-            flat |= (option->rect.height() <= 2 * Metrics::Frame_FrameWidth + Metrics::MenuButton_IndicatorWidth);
+            flat |= (option->rect.height() <= 2 * Metrics::Frame_FrameWidth + Metrics::MenuButton_IndicatorWidth + fieldFlatnessDelta());
             if (flat) {
                 const auto &background = option->palette.color(QPalette::Base);
                 painter->setBrush(background);
@@ -8052,7 +8091,7 @@ bool Style::drawSpinBoxComplexControl(const QStyleOptionComplex *option, QPainte
     if (option->subControls & SC_SpinBoxFrame) {
         // detect flat spinboxes
         bool flat(!spinBoxOption->frame);
-        flat |= (rect.height() < 2 * Metrics::Frame_FrameWidth + Metrics::SpinBox_ArrowButtonWidth);
+        flat |= (rect.height() < 2 * Metrics::Frame_FrameWidth + Metrics::SpinBox_ArrowButtonWidth + fieldFlatnessDelta());
         if (flat) {
             const auto &background = palette.color(QPalette::Base);
 

@@ -47,6 +47,7 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_scrollBarSubLineButtons, SIGNAL(currentIndexChanged(int)), SLOT(updateChanged()));
     connect(_windowDragMode, SIGNAL(currentIndexChanged(int)), SLOT(updateChanged()));
     connect(_menuOpacity, &QAbstractSlider::valueChanged, this, &StyleConfig::updateChanged);
+    connect(_controlPadding, qOverload<int>(&QSpinBox::valueChanged), this, &StyleConfig::updateChanged);
 }
 
 //__________________________________________________________________
@@ -66,6 +67,7 @@ void StyleConfig::save()
     StyleConfigData::setScrollBarSubLineButtons(_scrollBarSubLineButtons->currentIndex());
     StyleConfigData::setWindowDragMode(_windowDragMode->currentIndex());
     StyleConfigData::setMenuOpacity(_menuOpacity->value());
+    StyleConfigData::setControlPadding(_controlPadding->value());
 
     StyleConfigData::self()->save();
 
@@ -127,6 +129,8 @@ void StyleConfig::updateChanged()
         modified = true;
     } else if (_menuOpacity->value() != StyleConfigData::menuOpacity()) {
         modified = true;
+    } else if (_controlPadding->value() != StyleConfigData::controlPadding()) {
+        modified = true;
     }
     emit changed(modified);
 }
@@ -148,6 +152,7 @@ void StyleConfig::load()
     _scrollBarSubLineButtons->setCurrentIndex(StyleConfigData::scrollBarSubLineButtons());
     _windowDragMode->setCurrentIndex(StyleConfigData::windowDragMode());
     _menuOpacity->setValue(StyleConfigData::menuOpacity());
+    _controlPadding->setValue(StyleConfigData::controlPadding());
 }
 
 }

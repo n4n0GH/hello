@@ -36,7 +36,7 @@ The window menu (right-click the titlebar, or Alt+F3) has an entry "hello. Windo
 
 ### Application style
 
-The application style (*Colors & Themes > Application Style > hello.*) dresses Qt and KDE apps like El Capitan: tab widgets get a segmented control, document tabs (Dolphin, Kate) are square, with muted inactive tabs and an active tab that joins the toolbar, and selections in sidebars reach from border to border. Its settings page (the *Configure…* button next to it) can draw the active tab with the highlight color. With fractional scaling the lines around the tab bar and the toolbar stay one screen pixel thick and leave no gaps. Toolbar buttons stay flat like in Breeze, since apps build their toolbars too differently for El Capitan's bordered buttons to look the same everywhere.
+The application style (*Colors & Themes > Application Style > hello.*) dresses Qt and KDE apps like El Capitan: tab widgets get a segmented control, document tabs (Dolphin, Kate) are square, with muted inactive tabs and an active tab that joins the toolbar, and selections in sidebars reach from border to border. Its settings page (the *Configure…* button next to it) can draw the active tab with the highlight color, and make buttons and fields thinner, like on macOS ("Padding in buttons and fields", 6 px is the size of Breeze). With fractional scaling the lines around the tab bar and the toolbar stay one screen pixel thick and leave no gaps. Toolbar buttons stay flat like in Breeze, since apps build their toolbars too differently for El Capitan's bordered buttons to look the same everywhere.
 
 ## Installation
 
