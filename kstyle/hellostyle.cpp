@@ -4707,6 +4707,7 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
     stateProperties["defaultButton"] = defaultButton;
     stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
     stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
+    stateProperties["pressedAccent"] = true;
     stateProperties["roundButton"] = roundButton;
 
     _helper->renderButtonFrame(painter, option->rect, option->palette, stateProperties, bgAnimation, penAnimation);
@@ -4754,6 +4755,7 @@ bool Style::drawPanelButtonToolPrimitive(const QStyleOption *option, QPainter *p
     stateProperties["flat"] = flat;
     stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
     stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
+    stateProperties["pressedAccent"] = true;
 
     _helper->renderButtonFrame(painter, baseRect, option->palette, stateProperties, bgAnimation, penAnimation);
     if (painter->hasClipping()) {
@@ -5171,6 +5173,7 @@ bool Style::drawIndicatorButtonDropDownPrimitive(const QStyleOption *option, QPa
     stateProperties["flat"] = flat;
     stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
     stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
+    stateProperties["pressedAccent"] = true;
 
     _helper->renderButtonFrame(painter, baseRect, option->palette, stateProperties, bgAnimation, penAnimation);
 
@@ -5495,8 +5498,9 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     // color role
     QPalette::ColorRole textRole;
     if (flat) {
-        if (hasFocus && sunken) {
-            textRole = QPalette::WindowText;
+        if (enabled && (state & State_Sunken) && !hasHighlightNeutral(widget, option)) {
+            // on the accent color of a pressed flat button (see Helper::renderButtonFrame())
+            textRole = QPalette::HighlightedText;
         } else {
             textRole = QPalette::WindowText;
         }
@@ -7891,6 +7895,15 @@ bool Style::drawToolButtonComplexControl(const QStyleOptionComplex *option, QPai
             drawTabBarPanelButtonToolPrimitive(&copy, painter, widget);
         } else {
             drawPrimitive(PE_PanelButtonTool, &copy, painter, widget);
+        }
+    }
+
+    // a pressed flat button has the accent color (see Helper::renderButtonFrame()): like on pressed push buttons,
+    // its text, arrow and monochrome icon take the highlighted text color, which the icon loader gets from this palette
+    if (flat && !inTabBar && (option->state & State_Enabled) && (option->state & State_Sunken) && !hasHighlightNeutral(widget, option)) {
+        const QColor highlightedText = option->palette.color(QPalette::HighlightedText);
+        for (const auto role : {QPalette::WindowText, QPalette::ButtonText, QPalette::Text}) {
+            copy.palette.setColor(role, highlightedText);
         }
     }
 

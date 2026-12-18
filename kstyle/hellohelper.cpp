@@ -672,6 +672,8 @@ void Helper::renderButtonFrame(QPainter *painter,
     bool hasNeutralHighlight = stateProperties.value("hasNeutralHighlight");
     bool isActiveWindow = stateProperties.value("isActiveWindow");
     const bool roundButton = stateProperties.value("roundButton");
+    // flat buttons whose contents turn to the highlighted text color while pressed ask for the accent color then
+    const bool pressedAccent = stateProperties.value("pressedAccent") && !hasNeutralHighlight;
 
     // don't render background if flat and not hovered, down, checked, or given visual focus
     if (flat && !(hovered || down || checked || visualFocus) && bgAnimation == AnimationData::OpacityInvalid && penAnimation == AnimationData::OpacityInvalid) {
@@ -704,7 +706,11 @@ void Helper::renderButtonFrame(QPainter *painter,
 
     // Colors
     if (flat) {
-        if (down && enabled) {
+        if (down && enabled && pressedAccent) {
+            // pressed like solid buttons: the accent color, with the contents in the highlighted text color
+            // (see Style::drawToolButtonComplexControl() and Style::drawPushButtonLabelControl())
+            bgBrush = highlightColor;
+        } else if (down && enabled) {
             bgBrush = alphaColor(highlightColor, highlightBackgroundAlpha);
         } else if (checked) {
             bgBrush = hasNeutralHighlight ? alphaColor(neutralText(palette), highlightBackgroundAlpha) : alphaColor(palette.buttonText().color(), 0.125);
@@ -742,8 +748,9 @@ void Helper::renderButtonFrame(QPainter *painter,
     // Animations
     if (bgAnimation != AnimationData::OpacityInvalid && enabled) {
         QColor color1 = bgBrush.color();
-        QColor color2 =
-            flat ? alphaColor(highlightColor, highlightBackgroundAlpha) : KColorUtils::mix(palette.button().color(), highlightColor, Metrics::Blend_Value);
+        // fading in towards the pressed color
+        QColor color2 = flat ? (pressedAccent ? highlightColor : alphaColor(highlightColor, highlightBackgroundAlpha))
+                             : KColorUtils::mix(palette.button().color(), highlightColor, Metrics::Blend_Value);
         bgBrush = KColorUtils::mix(color1, color2, bgAnimation);
     }
     if (penAnimation != AnimationData::OpacityInvalid && enabled) {
