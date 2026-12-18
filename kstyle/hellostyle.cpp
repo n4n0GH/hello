@@ -4255,7 +4255,7 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
             return;
         }
 
-        _helper->renderFocusRect(painter, rect, Qt::transparent, outlineColor, AllSides);
+        _helper->renderItemBox(painter, rect, Qt::NoBrush, outlineColor);
     };
 
     // no focus indicator on selected list items
@@ -5031,11 +5031,12 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
 
     // render
     painter->setBrush(color);
-    // El Capitan: selections are square, not rounded
-    if (true) {
-        _helper->renderViewItemPosition(painter, QStyleOptionViewItem::ViewItemPosition::Invalid, viewItemOption->direction, rect, color, focusColor);
+    if (option->styleObject && option->styleObject->inherits("KItemListWidget")) {
+        // Dolphin's file view: slightly rounded, like the frame it draws around the current item (see drawFrameFocusRectPrimitive())
+        _helper->renderItemBox(painter, rect, color, focusColor);
     } else {
-        _helper->renderViewItemPosition(painter, viewItemPosition, viewItemOption->direction, rect, color, focusColor);
+        // El Capitan: selections are square, not rounded
+        _helper->renderViewItemPosition(painter, QStyleOptionViewItem::ViewItemPosition::Invalid, viewItemOption->direction, rect, color, focusColor);
     }
 
     return true;

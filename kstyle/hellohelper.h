@@ -174,6 +174,9 @@ public:
     //* focus rect
     void renderFocusRect(QPainter *, const QRectF &, const QBrush &, const QColor &outline = QColor(), Sides = {}) const;
 
+    //* slightly rounded box around an item view item, snapped to screen pixels with an outline one screen pixel wide
+    void renderItemBox(QPainter *, const QRectF &, const QBrush &, const QColor &outline = QColor()) const;
+
     //* focus line
     void renderFocusLine(QPainter *, const QRectF &, const QColor &) const;
 

@@ -374,6 +374,47 @@ void Helper::renderFocusRect(QPainter *painter, const QRectF &rect, const QBrush
 }
 
 //______________________________________________________________________________
+void Helper::renderItemBox(QPainter *painter, const QRectF &rect, const QBrush &brush, const QColor &outline) const
+{
+    /*
+    a stroked outline would sit across screen pixels at fractional scales: along the straight sides it blurs over
+    two of them and looks thicker than in the corners. Snapped to screen pixels, with the outline a ring exactly one
+    screen pixel wide, the sides are crisp and as thin as the corners.
+    */
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setPen(Qt::NoPen);
+
+    const QRectF outer = snappedToDevicePixels(painter, rect);
+    const qreal radius = frameRadius();
+    QPainterPath outerPath;
+    outerPath.addRoundedRect(outer, radius, radius);
+
+    if (!outline.isValid()) {
+        painter->fillPath(outerPath, brush);
+        painter->restore();
+        return;
+    }
+
+    const QTransform transform = painter->deviceTransform();
+    const qreal pixelWidth = transform.m11() > 0 ? 1 / transform.m11() : 1;
+    const qreal pixelHeight = transform.m22() > 0 ? 1 / transform.m22() : 1;
+    const QRectF inner = outer.adjusted(pixelWidth, pixelHeight, -pixelWidth, -pixelHeight);
+    const qreal innerRadius = qMax<qreal>(radius - pixelWidth, 0);
+    QPainterPath innerPath;
+    innerPath.addRoundedRect(inner, innerRadius, innerRadius);
+
+    painter->fillPath(innerPath, brush);
+
+    QPainterPath ring(outerPath);
+    ring.addPath(innerPath);
+    ring.setFillRule(Qt::OddEvenFill);
+    painter->fillPath(ring, outline);
+
+    painter->restore();
+}
+
+//______________________________________________________________________________
 void Helper::renderFocusLine(QPainter *painter, const QRectF &rect, const QColor &color) const
 {
     if (!color.isValid()) {
