@@ -5536,6 +5536,9 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
         QIcon::Mode iconMode;
         if (!enabled) {
             iconMode = QIcon::Disabled;
+        } else if (textRole == QPalette::HighlightedText) {
+            // on the accent color, like the text: monochrome icons take the highlighted text color
+            iconMode = QIcon::Selected;
         } else {
             iconMode = QIcon::Normal;
         }
@@ -6219,10 +6222,10 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
     if (showIcon && !menuItemOption->icon.isNull()) {
         iconRect = visualRect(option, iconRect);
 
-        // icon mode
+        // icon mode: on the accent colored bar, like the text, monochrome icons take the highlighted text color
         QIcon::Mode mode;
         if (enabled) {
-            mode = sunken ? QIcon::Selected : QIcon::Normal;
+            mode = highlighted ? QIcon::Selected : QIcon::Normal;
         } else {
             mode = QIcon::Disabled;
         }
