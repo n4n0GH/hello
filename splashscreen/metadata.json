@@ -10,7 +10,7 @@
         "Id": "hello.splash",
         "License": "GPL-3.0-or-later",
         "Name": "hello",
-        "Version": "2.3.1",
+        "Version": "2.4.0",
         "Website": "https://github.com/n4n0GH/hello"
     },
     "X-Plasma-APIVersion": "2"
