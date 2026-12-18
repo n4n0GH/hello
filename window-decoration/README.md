@@ -26,7 +26,7 @@ Looks great  with light and dark color schemes. Shown here with ![Arc](https://g
 
 ## Building and Installation
 
-The decoration is built together with the rest of hello. on Plasma 6, see the [main README](../README.md#installation). It uses the KDecoration3 border radius API, so it needs a recent Plasma 6 (developed against 6.8).
+The decoration is built together with the rest of hello. on Plasma 6, see the [main README](../README.md#installation). It uses the KDecoration3 border radius API, so it needs Plasma 6.6 or newer (developed against 6.8).
 
 After installing, select it in System Settings under *Colors & Themes > Window Decorations*. The pencil icon on the hello entry opens the settings page.
 

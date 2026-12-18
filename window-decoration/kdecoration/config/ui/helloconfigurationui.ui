@@ -1240,7 +1240,7 @@
              </sizepolicy>
             </property>
             <property name="text">
-             <string>Needs the &quot;hello Titlebar Color&quot; KWin effect, which was not installed. Rebuild hello with the KWin development files present.</string>
+             <string>Needs the &quot;hello Titlebar Color&quot; KWin effect, which was not installed. Rebuild hello with the development files of KWin 6.8 or newer present.</string>
             </property>
             <property name="wordWrap">
              <bool>true</bool>

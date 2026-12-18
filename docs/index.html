@@ -65,7 +65,7 @@
 <h1>hello.</h1>
 <p class="lead">A compilation of color schemes, a window decoration, Plasma styles, an application style and icons for the KDE Plasma desktop. It is unopinionated, putting <em>you</em> in charge.</p>
 
-<p>hello. 2.x is made for Plasma 6 on Wayland (developed against Plasma 6.8 and Qt 6). It consists of independent parts, so you can use all of them or just the ones you like:</p>
+<p>hello. 2.x is made for Plasma 6 on Wayland (developed against Plasma 6.8 and Qt 6, and works on 6.6 and 6.7 too, except for taking the titlebar color from the window contents, which needs KWin 6.8). It consists of independent parts, so you can use all of them or just the ones you like:</p>
 
 <div class="cards">
     <a class="card" href="#decoration"><strong>Window decoration</strong><span>Granular control over titlebar, buttons, shadows and colors, per window if you want.</span></a>
@@ -139,7 +139,7 @@ sudo zypper install kf6-kconfigwidgets-devel kf6-kiconthemes-devel kf6-kwindowsy
 <p>The install script checks these for you and offers to install what's missing.</p>
 
 <h4>Other distributions</h4>
-<p>You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks ColorScheme, Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional: without them the titlebar can't take the color of the window contents. The application style also needs the KF6 frameworks ConfigWidgets, IconThemes and WindowSystem; FrameworkIntegration is optional, for its KDE specific features. The color schemes, Plasma styles and icons need only CMake, extra-cmake-modules and a compiler.</p>
+<p>You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks ColorScheme, Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional, and need to be from KWin 6.8 or newer: without them the titlebar can't take the color of the window contents. The application style also needs the KF6 frameworks ConfigWidgets, IconThemes and WindowSystem; FrameworkIntegration is optional, for its KDE specific features. The color schemes, Plasma styles and icons need only CMake, extra-cmake-modules and a compiler.</p>
 <p>If you know the package names for your distribution, a <a href="https://github.com/n4n0GH/hello/pulls">pull request</a> adding them is very welcome.</p>
 
 <h3 id="install-manual">Manual installation</h3>
@@ -269,7 +269,7 @@ sudo cmake --install build</code></pre>
 <p>A window decoration can't see the window contents, so a small KWin effect that comes with hello. does the reading: <em>hello Titlebar Color</em>, enabled by default and idle unless the setting is on. It reads a thin strip of the window on the GPU as soon as the window appears, before its first frame is shown, once more after the window has finished drawing, and again when the color scheme or the decoration settings change. A color that changes while the window is shown fades in.</p>
 
 <div class="note">
-    <p>The effect is only built when the KWin development files are installed (<code>kwin6-devel</code> on openSUSE). Without it, the setting is greyed out with a note. Like KDE-Rounded-Corners it needs to be rebuilt after every KWin update (see <a href="#updating">Updating</a>).</p>
+    <p>The effect is only built when the development files of KWin 6.8 or newer are installed (<code>kwin6-devel</code> on openSUSE). Without it, the setting is greyed out with a note. Like KDE-Rounded-Corners it needs to be rebuilt after every KWin update (see <a href="#updating">Updating</a>).</p>
 </div>
 
 <!-- ============================================================ overrides -->
@@ -368,7 +368,7 @@ sudo cmake --install build</code></pre>
     <dd>KWin was updated and the effects need a rebuild: <code>./install.sh --decoration --corners</code>.</dd>
 
     <dt>"Match the color of the window contents" is greyed out</dt>
-    <dd>The titlebar color effect wasn't built, because the KWin development files were missing. Install them and run <code>./install.sh --decoration</code>. Also check that <em>hello Titlebar Color</em> is enabled under <span class="path">Desktop Effects</span>.</dd>
+    <dd>The titlebar color effect wasn't built, because the KWin development files were missing or older than KWin 6.8, which the effect needs. Install them and run <code>./install.sh --decoration</code>. Also check that <em>hello Titlebar Color</em> is enabled under <span class="path">Desktop Effects</span>.</dd>
 
     <dt>A titlebar has the wrong color</dt>
     <dd>Give the window its own color with <em>hello. Window Settings…</em> in its window menu; a window specific color always wins.</dd>

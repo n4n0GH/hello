@@ -8,7 +8,7 @@ hello. is a compilation of various color-schemes, themes, icons and more for the
 
 ## Plasma 6
 
-The `plasma6` branch brings hello. back to life on current systems (developed against Plasma 6.8, Qt 6.12, Wayland). What changed compared to the Plasma 5 version:
+The `plasma6` branch brings hello. back to life on current systems (developed against Plasma 6.8, Qt 6.12, Wayland). It works on Plasma 6.6 and 6.7 too, except for taking the titlebar color from the window contents, which needs KWin 6.8 or newer. What changed compared to the Plasma 5 version:
 
 | Package | Status on Plasma 6 |
 | --- | --- |
@@ -28,7 +28,7 @@ Because the effect is built against KWin's private API it has to be rebuilt afte
 
 Under *Effects > Titlebar Color* the decoration settings offer "Match the color of the window contents": when a window opens, its titlebar takes the color of the window right below it (20 px from the left edge, 2 px below the titlebar), so it blends into toolbars and headers without a window specific override. A window specific custom color still wins, and so do the titlebar colors of a color scheme an app picks for its own window (KDE apps do for their color scheme menu, some apps for special windows, like private browser windows). When that spot has the color scheme's view background, it can be a sidebar reaching up to the titlebar: if the color scheme's window background (the color of toolbars) shows up further right along the same row, the titlebar takes that color instead. Windows that show the view background all along, like a canvas or a document, keep it in the titlebar. Windows whose contents reach up to the titlebar, like a map, a picture or a video, show many colors along that row instead of one flat band (or two, next to a sidebar), so their titlebar keeps its usual color. A colorful spot above the color scheme's window background, like the highlight line of the current tab in a tab bar, gives the titlebar the tab bar's color, not the highlight color. A decoration cannot see the window contents, so the sampling is done by a small KWin effect that comes with hello. (*hello Titlebar Color*, on by default and idle unless the setting is ticked). It reads a thin strip of the window on the GPU as soon as the window appears, before its first frame is shown, once more after the window has finished drawing, and again when the color scheme or the decoration settings change, never while painting. A color that changes once the window is shown fades in, over the animation duration set under *Effects > Animations*.
 
-The effect is only built when the KWin development files are installed, and like KDE-Rounded-Corners it uses KWin's private API, so it has to be rebuilt after every KWin update. `./install.sh` does that too.
+The effect is only built when the development files of KWin 6.8 or newer are installed, and like KDE-Rounded-Corners it uses KWin's private API, so it has to be rebuilt after every KWin update. `./install.sh` does that too.
 
 ### Window specific settings from the window menu
 
