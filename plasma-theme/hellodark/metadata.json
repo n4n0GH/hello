@@ -12,7 +12,7 @@
         "Id": "hellodark",
         "License": "CC-BY-SA",
         "Name": "hello dark",
-        "Version": "2.3.0",
+        "Version": "2.3.1",
         "Website": "https://github.com/n4n0GH/hello"
     },
     "X-Plasma-API": "5.0"
