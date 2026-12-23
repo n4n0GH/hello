@@ -10,6 +10,7 @@ option(WITH_SPLASH_SCREEN     "Install the splash screen"          ON)
 option(WITH_WINDOW_DECORATION "Build the KWin window decoration"   ON)
 option(WITH_ICONS             "Install the icons"                  ON)
 option(WITH_APPLICATION_STYLE "Build the application style"        ON)
+option(WITH_GTK_THEME         "Install the GTK theme"              ON)
 # The old kwin-effects/ shader was dropped in favour of KDE-Rounded-Corners,
 # see README.md.
 
@@ -48,6 +49,10 @@ endif()
 
 if(WITH_APPLICATION_STYLE)
   add_subdirectory(kstyle)
+endif()
+
+if(WITH_GTK_THEME)
+  add_subdirectory(gtk-theme)
 endif()
 
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

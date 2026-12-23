@@ -1,0 +1,636 @@
+/*
+ * hello. for GTK: what hello's application style changes about Breeze, on top of Breeze's GTK theme.
+ * The rules for both GTK 3 and GTK 4; hello-gtk3.css and hello-gtk4.css have the rest.
+ *
+ * The colors are Breeze's names (..._breeze): Plasma writes the current color scheme to
+ * ~/.config/gtk-3.0/colors.css and ~/.config/gtk-4.0/colors.css under these names, so the theme follows
+ * every color scheme, light or dark. colors-light.css and colors-dark.css are only used without Plasma.
+ *
+ * The names in brackets are the functions in kstyle/hellohelper.cpp that draw the same thing in Qt apps.
+ * Most selectors repeat Breeze's, so that they win by coming later, and Breeze's special cases stay.
+ */
+
+/* ------------------------------------------------------------------ colors */
+
+/* a plain control [macControlGradient, macControlOutline] */
+@define-color hello_top @theme_button_background_normal_breeze;
+@define-color hello_bottom mix(@theme_button_background_normal_breeze, @theme_button_foreground_normal_breeze, 0.04);
+@define-color hello_outline mix(@theme_button_background_normal_breeze, @theme_button_foreground_normal_breeze, 0.26);
+@define-color hello_sunken_top mix(@theme_button_background_normal_breeze, @theme_button_foreground_normal_breeze, 0.16);
+@define-color hello_sunken_bottom mix(@theme_button_background_normal_breeze, @theme_button_foreground_normal_breeze, 0.12);
+@define-color hello_disabled_outline mix(@theme_button_background_insensitive_breeze, @theme_button_foreground_normal_breeze, 0.1);
+
+/* the same in the accent color, and in red for buttons that delete something */
+@define-color hello_accent_top mix(@theme_selected_bg_color_breeze, white, 0.2);
+@define-color hello_accent_bottom @theme_selected_bg_color_breeze;
+@define-color hello_accent_outline mix(@theme_selected_bg_color_breeze, black, 0.15);
+@define-color hello_accent_unfocused_outline mix(@theme_unfocused_selected_bg_color_breeze, black, 0.15);
+@define-color hello_red_top mix(@error_color_breeze, white, 0.2);
+@define-color hello_red_outline mix(@error_color_breeze, black, 0.15);
+
+/* boxes, grooves and scrollers [renderMacBox, renderSliderGroove, scrollBarHandleColor] */
+@define-color hello_box alpha(@theme_fg_color_breeze, 0.035);
+@define-color hello_box_outline alpha(@theme_fg_color_breeze, 0.14);
+@define-color hello_groove alpha(@theme_fg_color_breeze, 0.2);
+@define-color hello_scroller alpha(@theme_fg_color_breeze, 0.38);
+@define-color hello_scroller_hover alpha(@theme_fg_color_breeze, 0.55);
+
+/* tabs [renderTabBarTab] and rows under the mouse */
+@define-color hello_tab mix(@theme_bg_color_breeze, black, 0.167);
+@define-color hello_hover alpha(@theme_view_hover_decoration_color_breeze, 0.2);
+
+/* ------------------------------------------------------------------ buttons [renderMacButtonFrame] */
+
+button,
+.path-bar button,
+headerbar .linked button {
+  border-color: @hello_outline;
+  border-radius: 4px;
+  background-color: @hello_bottom;
+  background-image: linear-gradient(to bottom, @hello_top, @hello_bottom);
+  box-shadow: 0 1px 1px alpha(black, 0.08);
+}
+
+/* no hover effect */
+button:hover, button:hover:not(:checked):not(:active),
+.path-bar button:hover, .path-bar button:hover:not(:checked):not(:active),
+headerbar .linked button:hover, headerbar .linked button:hover:not(:checked):not(:active) {
+  border-color: @hello_outline;
+  background-color: @hello_bottom;
+  background-image: linear-gradient(to bottom, @hello_top, @hello_bottom);
+}
+
+button:backdrop,
+.path-bar button:backdrop,
+headerbar .linked button:backdrop {
+  border-color: @hello_outline;
+  background-color: @hello_bottom;
+  background-image: linear-gradient(to bottom, @hello_top, @hello_bottom);
+  box-shadow: 0 1px 1px alpha(black, 0.08);
+}
+
+button:checked, button:checked:hover, button:checked:backdrop,
+.path-bar button:checked, .path-bar button:checked:hover, .path-bar button:checked:backdrop,
+headerbar .linked button:checked, headerbar .linked button:checked:hover, headerbar .linked button:checked:backdrop {
+  border-color: @hello_outline;
+  background-color: @hello_sunken_bottom;
+  background-image: linear-gradient(to bottom, @hello_sunken_top, @hello_sunken_bottom);
+  box-shadow: none;
+}
+
+/* the accent color: pressed, and the default button of the active window */
+button:active, button:active:hover, button:active:backdrop,
+button.default:not(.flat):not(:disabled):not(:backdrop),
+button.suggested-action:not(:disabled):not(:backdrop),
+.path-bar button:active, .path-bar button:active:hover,
+headerbar .linked button:active, headerbar .linked button:active:hover,
+headerbar button.suggested-action:not(:disabled):not(:backdrop) {
+  color: @theme_selected_fg_color_breeze;
+  border-color: @hello_accent_outline;
+  background-color: @hello_accent_bottom;
+  background-image: linear-gradient(to bottom, @hello_accent_top, @hello_accent_bottom);
+  box-shadow: 0 1px 1px alpha(black, 0.14);
+}
+
+button.destructive-action:not(:disabled):not(:backdrop),
+headerbar button.destructive-action:not(:disabled):not(:backdrop) {
+  color: white;
+  border-color: @hello_red_outline;
+  background-color: @error_color_breeze;
+  background-image: linear-gradient(to bottom, @hello_red_top, @error_color_breeze);
+  box-shadow: 0 1px 1px alpha(black, 0.14);
+}
+
+/* pressed, a button that is filled already gets darker */
+button.default:not(.flat):active:not(:disabled):not(:backdrop),
+button.suggested-action:active:not(:disabled):not(:backdrop),
+button.destructive-action:active:not(:disabled):not(:backdrop) {
+  background-image: linear-gradient(to bottom, alpha(black, 0.12), alpha(black, 0.12));
+}
+
+/* the plain look for the filled buttons of the other windows */
+button.suggested-action:backdrop, button.destructive-action:backdrop,
+headerbar button.suggested-action:backdrop, headerbar button.destructive-action:backdrop {
+  color: @theme_button_foreground_backdrop_breeze;
+  border-color: @hello_outline;
+  background-color: @hello_bottom;
+  background-image: linear-gradient(to bottom, @hello_top, @hello_bottom);
+}
+
+button:disabled, button:disabled:backdrop,
+.path-bar button:disabled, .path-bar button:disabled:backdrop,
+headerbar .linked button:disabled, headerbar .linked button:disabled:backdrop {
+  color: @theme_button_foreground_insensitive_breeze;
+  border-color: @hello_disabled_outline;
+  background-color: @theme_button_background_insensitive_breeze;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* flat buttons, toolbars and header bars: nothing until they are used, then the accent color while pressed */
+button.flat, button.flat:hover, button.flat:hover:not(:checked):not(:active), button.flat:backdrop, button.flat:disabled,
+headerbar button:not(.suggested-action):not(.destructive-action), headerbar button:hover:not(:checked):not(:active):not(.suggested-action):not(.destructive-action) {
+  border-color: transparent;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+button.flat:hover:not(:checked):not(:active):not(:disabled),
+headerbar button:hover:not(:checked):not(:active):not(:disabled):not(.suggested-action):not(.destructive-action) {
+  border-color: @theme_selected_bg_color_breeze;
+}
+
+button.flat:checked, button.flat:checked:hover, button.flat:checked:backdrop,
+headerbar button:checked:not(.suggested-action):not(.destructive-action) {
+  border-color: @hello_outline;
+  background-color: alpha(@theme_button_foreground_normal_breeze, 0.125);
+  background-image: none;
+  box-shadow: none;
+}
+
+button.flat:active, button.flat:active:hover, button.flat:active:backdrop,
+headerbar button:active:not(.suggested-action):not(.destructive-action) {
+  color: @theme_selected_fg_color_breeze;
+  border-color: @theme_selected_bg_color_breeze;
+  background-color: @theme_selected_bg_color_breeze;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ text fields [renderMacTextFieldFrame] */
+
+entry, spinbutton:not(.vertical) {
+  border-radius: 2px;
+  box-shadow: inset 0 1px 1px alpha(black, 0.06);
+}
+
+entry:focus, spinbutton:focus:not(.vertical) {
+  border-color: @theme_selected_bg_color_breeze;
+}
+
+/* the arrows inside of fields stay plain */
+spinbutton:not(.vertical) button, spinbutton:not(.vertical) button:hover,
+spinbutton:not(.vertical) button:hover:not(:checked):not(:active),
+spinbutton:not(.vertical) button:backdrop, spinbutton:not(.vertical) button:disabled {
+  border-style: none;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+spinbutton:not(.vertical) button:active, spinbutton:not(.vertical) button:active:hover {
+  color: @theme_selected_fg_color_breeze;
+  background-color: @theme_selected_bg_color_breeze;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ combo boxes [renderMacPopupCap] */
+
+/* the cap at the end of a popup button reaches over the padding and the border of the button */
+combobox > box > button.combo:only-child {
+  padding: 4px 6px 4px 8px;
+}
+
+/*
+ * The symbol is a background, in the text color: as the icon, GTK 3 would stretch it to the height of the
+ * button.
+ */
+combobox > box > button.combo:only-child arrow {
+  min-width: 17px;
+  border: 1px solid @hello_accent_outline;
+  color: @theme_selected_fg_color_breeze;
+  background-color: @hello_accent_bottom;
+  background-image: -gtk-recolor(url("assets/popup-symbolic.svg")),
+                    linear-gradient(to bottom, @hello_accent_top, @hello_accent_bottom);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 16px 16px, 100% 100%;
+  -gtk-icon-source: none;
+}
+
+combobox > box > button.combo:only-child arrow:dir(ltr) {
+  margin: -5px -7px -5px 8px;
+  border-radius: 0 4px 4px 0;
+}
+
+combobox > box > button.combo:only-child arrow:dir(rtl) {
+  margin: -5px 8px -5px -9px;
+  border-radius: 4px 0 0 4px;
+}
+
+combobox > box > button.combo:only-child:active arrow {
+  color: @theme_selected_fg_color_breeze;
+  background-image: -gtk-recolor(url("assets/popup-symbolic.svg")),
+                    linear-gradient(to bottom, alpha(black, 0.12), alpha(black, 0.12));
+}
+
+/* the button next to a combo box's text field */
+combobox > box > button.combo:not(:only-child), combobox > box > button.combo:not(:only-child):hover,
+combobox > box > button.combo:not(:only-child):focus, combobox > box > button.combo:not(:only-child):checked {
+  min-width: 17px;
+  padding: 0;
+  border-color: @hello_accent_outline;
+  background-color: @hello_accent_bottom;
+  background-image: linear-gradient(to bottom, @hello_accent_top, @hello_accent_bottom);
+}
+
+combobox > box > button.combo:not(:only-child) arrow {
+  margin: 0;
+  color: @theme_selected_fg_color_breeze;
+  background-image: -gtk-recolor(url("assets/dropdown-symbolic.svg"));
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+  -gtk-icon-source: none;
+}
+
+/* in the other windows, and disabled */
+combobox > box > button.combo:not(:only-child):backdrop {
+  border-color: @hello_accent_unfocused_outline;
+  background-color: @theme_unfocused_selected_bg_color_breeze;
+  background-image: none;
+}
+
+combobox > box > button.combo:only-child:backdrop arrow {
+  color: @theme_unfocused_selected_fg_color_breeze;
+  border-color: @hello_accent_unfocused_outline;
+  background-color: @theme_unfocused_selected_bg_color_breeze;
+  background-image: -gtk-recolor(url("assets/popup-symbolic.svg"));
+}
+
+combobox > box > button.combo:not(:only-child):backdrop arrow {
+  color: @theme_unfocused_selected_fg_color_breeze;
+  background-image: -gtk-recolor(url("assets/dropdown-symbolic.svg"));
+}
+
+combobox > box > button.combo:not(:only-child):disabled, combobox > box > button.combo:not(:only-child):disabled:backdrop {
+  border-color: @hello_disabled_outline;
+  background-color: @theme_button_background_insensitive_breeze;
+  background-image: none;
+}
+
+combobox > box > button.combo:only-child:disabled arrow {
+  color: @theme_button_foreground_insensitive_breeze;
+  border-color: @hello_disabled_outline;
+  background-color: @theme_button_background_insensitive_breeze;
+  background-image: -gtk-recolor(url("assets/popup-symbolic.svg"));
+}
+
+combobox > box > button.combo:not(:only-child):disabled arrow {
+  color: @theme_button_foreground_insensitive_breeze;
+  background-image: -gtk-recolor(url("assets/dropdown-symbolic.svg"));
+}
+
+/* ------------------------------------------------------------------ check boxes and radio buttons [renderCheckBox] */
+
+check, radio, check:hover, radio:hover {
+  border: 1px solid @hello_outline;
+  color: @theme_selected_fg_color_breeze;
+  background-color: @hello_bottom;
+  background-image: linear-gradient(to bottom, @hello_top, @hello_bottom);
+  box-shadow: none;
+}
+
+check {
+  border-radius: 3px;
+}
+
+check:active, radio:active {
+  background-image: linear-gradient(to bottom, @hello_sunken_top, @hello_sunken_bottom);
+}
+
+check:checked, check:indeterminate, radio:checked, radio:indeterminate,
+check:checked:hover, check:indeterminate:hover, radio:checked:hover, radio:indeterminate:hover {
+  border-color: @hello_accent_outline;
+  color: @theme_selected_fg_color_breeze;
+  background-color: @hello_accent_bottom;
+  background-image: linear-gradient(to bottom, @hello_accent_top, @hello_accent_bottom);
+}
+
+check:checked:backdrop, check:indeterminate:backdrop, radio:checked:backdrop, radio:indeterminate:backdrop {
+  border-color: @hello_accent_unfocused_outline;
+  color: @theme_unfocused_selected_fg_color_breeze;
+  background-color: @theme_unfocused_selected_bg_color_breeze;
+  background-image: none;
+}
+
+check:disabled, radio:disabled, check:disabled:backdrop, radio:disabled:backdrop {
+  border-color: @hello_disabled_outline;
+  color: @theme_button_foreground_insensitive_breeze;
+  background-color: @theme_button_background_insensitive_breeze;
+  background-image: none;
+}
+
+check:checked { -gtk-icon-source: -gtk-recolor(url("assets/check-symbolic.svg")); }
+radio:checked { -gtk-icon-source: -gtk-recolor(url("assets/bullet-symbolic.svg")); }
+check:indeterminate, radio:indeterminate { -gtk-icon-source: -gtk-recolor(url("assets/dash-symbolic.svg")); }
+
+/* ------------------------------------------------------------------ switches, sliders and bars */
+
+/* Qt has no switch: the slider's knob, in a groove filled with the accent color when on */
+switch, switch:backdrop {
+  border-color: @hello_outline;
+  background-color: @hello_groove;
+  background-image: none;
+}
+
+switch:checked {
+  border-color: @hello_accent_outline;
+  background-color: @hello_accent_bottom;
+  background-image: linear-gradient(to bottom, @hello_accent_bottom, @hello_accent_top);
+}
+
+switch:checked:backdrop {
+  border-color: @hello_accent_unfocused_outline;
+  background-color: @theme_unfocused_selected_bg_color_breeze;
+  background-image: none;
+}
+
+switch:disabled, switch:checked:disabled, switch:disabled:backdrop, switch:checked:disabled:backdrop {
+  border-color: @hello_disabled_outline;
+  background-color: @hello_box_outline;
+  background-image: none;
+}
+
+/* the knobs [renderSliderHandle] */
+switch slider, switch slider:hover, switch:checked slider,
+scale slider, scale slider:hover, scale slider:active, scale slider:backdrop {
+  border-color: @hello_outline;
+  background-color: @hello_bottom;
+  background-image: linear-gradient(to bottom, @hello_top, @hello_bottom);
+  box-shadow: 0 1px 1px alpha(black, 0.12);
+}
+
+switch:checked slider { border-color: @hello_accent_outline; }
+switch:checked:backdrop slider { border-color: @hello_accent_unfocused_outline; }
+
+switch:disabled slider, switch:checked:disabled slider, scale slider:disabled, scale slider:disabled:backdrop {
+  border-color: @hello_disabled_outline;
+  background-color: @theme_button_background_insensitive_breeze;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* thin flat grooves [renderSliderGroove, renderProgressBarGroove] */
+scale trough, scale trough:backdrop, scale trough:disabled,
+progressbar trough, progressbar trough:backdrop {
+  border: none;
+  border-radius: 3px;
+  background-color: @hello_groove;
+  background-image: none;
+}
+
+scale highlight, scale trough highlight, progressbar progress, progressbar trough progress {
+  margin: 0;
+  border: none;
+  border-radius: 3px;
+  background-color: @theme_selected_bg_color_breeze;
+  background-image: none;
+}
+
+scale highlight:backdrop, scale trough highlight:backdrop, progressbar progress:backdrop, progressbar:backdrop progress,
+progressbar trough progress:backdrop {
+  background-color: @theme_unfocused_selected_bg_color_breeze;
+  background-image: none;
+}
+
+scale highlight:disabled, scale trough highlight:disabled {
+  background-color: @hello_groove;
+}
+
+progressbar.horizontal trough, progressbar.horizontal progress { min-height: 6px; }
+progressbar.vertical trough, progressbar.vertical progress { min-width: 6px; }
+
+levelbar trough, levelbar trough:backdrop {
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+levelbar block:not(.empty) {
+  border: none;
+  border-radius: 3px;
+  background-color: @theme_selected_bg_color_breeze;
+  background-image: none;
+}
+
+levelbar block:not(.empty):backdrop {
+  border: none;
+  background-color: @theme_unfocused_selected_bg_color_breeze;
+  background-image: none;
+}
+
+
+levelbar block.low:not(.empty) { background-color: @warning_color_breeze; }
+
+levelbar block.empty, levelbar block.empty:backdrop {
+  border: none;
+  border-radius: 3px;
+  background-color: @hello_groove;
+  background-image: none;
+}
+
+/* scroll bars: a gray scroller, darker under the mouse [renderScrollBarHandle] */
+scrollbar, scrollbar:backdrop {
+  background-color: transparent;
+}
+
+/* next to a list or a text, not in a page of settings */
+scrolledwindow.frame > scrollbar, scrolledwindow.frame > scrollbar:backdrop {
+  background-color: @theme_base_color_breeze;
+}
+
+scrollbar slider, scrollbar:hover trough slider, scrollbar slider:backdrop, scrollbar.overlay-indicator slider,
+*:focus ~ scrollbar:hover slider, *:focus ~ scrollbar.overlay-indicator slider {
+  background-color: @hello_scroller;
+  background-image: none;
+  box-shadow: none;
+}
+
+scrollbar slider:hover, scrollbar slider:active,
+scrollbar:hover trough slider:hover, scrollbar:hover trough slider:active,
+*:focus ~ scrollbar:hover trough slider:hover, *:focus ~ scrollbar.overlay-indicator:hover trough slider:hover {
+  background-color: @hello_scroller_hover;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ tabs */
+
+/*
+ * GTK does not tell the tabs of a dialog from those of documents, but tabs that can be moved around are
+ * documents (Breeze goes by the same). The :not(#hello) makes these rules stronger than Breeze's, which
+ * have a version for every side and position.
+ */
+
+/* the box around the pages [renderMacBox] */
+notebook.frame {
+  border: 1px solid @hello_box_outline;
+  border-radius: 5px;
+  background-color: @hello_box;
+  box-shadow: none;
+}
+
+notebook > header, notebook > header:backdrop {
+  background-color: transparent;
+}
+
+notebook.frame > header:not(#hello) {
+  box-shadow: none;
+}
+
+notebook > stack:not(:only-child), notebook > stack:not(:only-child):backdrop {
+  background-color: transparent;
+}
+
+/* a segmented control, like a row of joined buttons [renderMacSegment] */
+notebook > header > tabs > tab:not(.reorderable-page):not(#hello) {
+  margin: 6px 0;
+  padding: 4px 12px;
+  border: 1px solid @hello_outline;
+  border-radius: 0;
+  color: @theme_button_foreground_normal_breeze;
+  background-color: @hello_bottom;
+  background-image: linear-gradient(to bottom, @hello_top, @hello_bottom);
+  box-shadow: 0 1px 1px alpha(black, 0.08);
+}
+
+notebook > header > tabs > tab:not(.reorderable-page):not(#hello) > label { margin: 0; }
+
+notebook > header.top > tabs > tab:not(.reorderable-page):not(#hello):not(:last-child),
+notebook > header.bottom > tabs > tab:not(.reorderable-page):not(#hello):not(:last-child) { border-right-width: 0; }
+notebook > header.top > tabs > tab:not(.reorderable-page):not(#hello):first-child,
+notebook > header.bottom > tabs > tab:not(.reorderable-page):not(#hello):first-child { margin-left: 6px; border-radius: 4px 0 0 4px; }
+notebook > header.top > tabs > tab:not(.reorderable-page):not(#hello):last-child,
+notebook > header.bottom > tabs > tab:not(.reorderable-page):not(#hello):last-child { margin-right: 6px; border-radius: 0 4px 4px 0; }
+
+notebook > header.left > tabs > tab:not(.reorderable-page):not(#hello),
+notebook > header.right > tabs > tab:not(.reorderable-page):not(#hello) { margin: 0 6px; }
+notebook > header.left > tabs > tab:not(.reorderable-page):not(#hello):not(:last-child),
+notebook > header.right > tabs > tab:not(.reorderable-page):not(#hello):not(:last-child) { border-bottom-width: 0; }
+notebook > header.left > tabs > tab:not(.reorderable-page):not(#hello):first-child,
+notebook > header.right > tabs > tab:not(.reorderable-page):not(#hello):first-child { margin-top: 6px; border-radius: 4px 4px 0 0; }
+notebook > header.left > tabs > tab:not(.reorderable-page):not(#hello):last-child,
+notebook > header.right > tabs > tab:not(.reorderable-page):not(#hello):last-child { margin-bottom: 6px; border-radius: 0 0 4px 4px; }
+
+notebook > header > tabs > tab:not(.reorderable-page):not(#hello):only-child { border-radius: 4px; }
+
+notebook > header > tabs > tab:not(.reorderable-page):not(#hello):checked {
+  color: @theme_selected_fg_color_breeze;
+  border-color: @hello_accent_outline;
+  background-color: @hello_accent_bottom;
+  background-image: linear-gradient(to bottom, @hello_accent_top, @hello_accent_bottom);
+}
+
+notebook > header > tabs > tab:not(.reorderable-page):not(#hello):checked:backdrop {
+  color: @theme_unfocused_selected_fg_color_breeze;
+  border-color: @hello_accent_unfocused_outline;
+  background-color: @theme_unfocused_selected_bg_color_breeze;
+  background-image: none;
+}
+
+/* document tabs: square, the inactive ones muted [renderTabBarTab, renderActiveTabBarTab] */
+notebook > header > tabs > tab.reorderable-page:not(#hello) {
+  margin: 0;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background-color: @hello_tab;
+  background-image: none;
+  background-clip: border-box;
+  box-shadow: none;
+}
+
+notebook > header > tabs > tab.reorderable-page:not(#hello) > label { margin: 0; }
+notebook > header.top > tabs > tab.reorderable-page:not(#hello) { border-bottom-color: @borders_breeze; }
+notebook > header.bottom > tabs > tab.reorderable-page:not(#hello) { border-top-color: @borders_breeze; }
+
+notebook > header > tabs > tab.reorderable-page:not(#hello):hover:not(:checked) {
+  background-image: linear-gradient(to bottom, @hello_hover, @hello_hover);
+}
+
+notebook > header > tabs > tab.reorderable-page:not(#hello):checked {
+  background-color: @theme_bg_color_breeze;
+}
+
+notebook > header.top > tabs > tab.reorderable-page:not(#hello):checked,
+notebook > header.bottom > tabs > tab.reorderable-page:not(#hello):checked {
+  border-left-color: @borders_breeze;
+  border-right-color: @borders_breeze;
+}
+
+notebook > header.left > tabs > tab.reorderable-page:not(#hello):checked,
+notebook > header.right > tabs > tab.reorderable-page:not(#hello):checked {
+  border-top-color: @borders_breeze;
+  border-bottom-color: @borders_breeze;
+}
+
+/* ------------------------------------------------------------------ lists and boxes */
+
+/* selections are square, and reach from one border to the other */
+list, row, .sidebar row, placessidebar row { border-radius: 0; }
+
+row.activatable:hover:not(:selected), row.activatable.has-open-popup:not(:selected) {
+  background-color: @hello_hover;
+}
+
+tooltip { border-radius: 3px; }
+
+/* ------------------------------------------------------------------ titlebar buttons */
+
+/*
+ * hello's window decoration in its default setting: circles, with a symbol under the mouse. (Plasma only draws
+ * the buttons of the current window decoration for a theme called "Breeze".) They are backgrounds of the
+ * button, centered, since GTK 4 stretches the button to the height of the titlebar.
+ */
+headerbar button.titlebutton:not(#hello), .titlebar button.titlebutton:not(#hello), windowcontrols > button:not(#hello) {
+  min-width: 16px;
+  min-height: 16px;
+  margin: 0 2px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  color: mix(@theme_titlebar_background_breeze, @theme_titlebar_foreground_breeze, 0.18);
+  background-color: transparent;
+  background-image: -gtk-recolor(url("assets/titlebutton-unfocused-symbolic.svg"));
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+  box-shadow: none;
+}
+
+button.titlebutton:not(#hello) > image, windowcontrols > button:not(#hello) > image {
+  margin: 0;
+  padding: 0;
+  color: transparent;
+  background: none;
+}
+
+headerbar button.titlebutton.close:not(#hello):not(:backdrop), .titlebar button.titlebutton.close:not(#hello):not(:backdrop),
+windowcontrols > button.close:not(#hello):not(:backdrop) { background-image: url("assets/titlebutton-close.svg"); }
+headerbar button.titlebutton.minimize:not(#hello):not(:backdrop), .titlebar button.titlebutton.minimize:not(#hello):not(:backdrop),
+windowcontrols > button.minimize:not(#hello):not(:backdrop) { background-image: url("assets/titlebutton-minimize.svg"); }
+headerbar button.titlebutton.maximize:not(#hello):not(:backdrop), .titlebar button.titlebutton.maximize:not(#hello):not(:backdrop),
+windowcontrols > button.maximize:not(#hello):not(:backdrop) { background-image: url("assets/titlebutton-maximize.svg"); }
+
+/* the symbols; of all buttons at once in GTK 4, GTK 3 does not know when the mouse is over the group */
+headerbar button.titlebutton.close:not(#hello):hover:not(:backdrop), .titlebar button.titlebutton.close:not(#hello):hover:not(:backdrop),
+windowcontrols:hover > button.close:not(#hello):not(:backdrop) { background-image: url("assets/titlebutton-close-hover.svg"); }
+headerbar button.titlebutton.minimize:not(#hello):hover:not(:backdrop), .titlebar button.titlebutton.minimize:not(#hello):hover:not(:backdrop),
+windowcontrols:hover > button.minimize:not(#hello):not(:backdrop) { background-image: url("assets/titlebutton-minimize-hover.svg"); }
+headerbar button.titlebutton.maximize:not(#hello):hover:not(:backdrop), .titlebar button.titlebutton.maximize:not(#hello):hover:not(:backdrop),
+windowcontrols:hover > button.maximize:not(#hello):not(:backdrop) { background-image: url("assets/titlebutton-maximize-hover.svg"); }
+.maximized headerbar button.titlebutton.maximize:not(#hello):hover:not(:backdrop), .maximized .titlebar button.titlebutton.maximize:not(#hello):hover:not(:backdrop),
+.maximized windowcontrols:hover > button.maximize:not(#hello):not(:backdrop) { background-image: url("assets/titlebutton-restore-hover.svg"); }
+
+headerbar button.titlebutton.close:not(#hello):hover:active:not(:backdrop), .titlebar button.titlebutton.close:not(#hello):hover:active:not(:backdrop),
+windowcontrols:hover > button.close:not(#hello):active:not(:backdrop) { background-image: url("assets/titlebutton-close-active.svg"); }
+headerbar button.titlebutton.minimize:not(#hello):hover:active:not(:backdrop), .titlebar button.titlebutton.minimize:not(#hello):hover:active:not(:backdrop),
+windowcontrols:hover > button.minimize:not(#hello):active:not(:backdrop) { background-image: url("assets/titlebutton-minimize-active.svg"); }
+headerbar button.titlebutton.maximize:not(#hello):hover:active:not(:backdrop), .titlebar button.titlebutton.maximize:not(#hello):hover:active:not(:backdrop),
+windowcontrols:hover > button.maximize:not(#hello):active:not(:backdrop) { background-image: url("assets/titlebutton-maximize-active.svg"); }
+.maximized headerbar button.titlebutton.maximize:not(#hello):hover:active:not(:backdrop), .maximized .titlebar button.titlebutton.maximize:not(#hello):hover:active:not(:backdrop),
+.maximized windowcontrols:hover > button.maximize:not(#hello):active:not(:backdrop) { background-image: url("assets/titlebutton-restore-active.svg"); }

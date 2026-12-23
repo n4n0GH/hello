@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Hello
+Comment=The look of hello. for GTK apps
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Hello

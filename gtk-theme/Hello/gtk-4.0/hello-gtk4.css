@@ -1,0 +1,123 @@
+/* hello. for GTK 4: what only works, or looks different, in GTK 4. See ../hello.css */
+
+/* keyboard focus: a frame in the accent color */
+button:focus:not(:focus-visible):not(:active), .path-bar button:focus:not(:focus-visible):not(:active) { border-color: @hello_outline; }
+button.flat:focus:not(:focus-visible):not(:active):not(:checked),
+headerbar button:focus:not(:focus-visible):not(:active):not(:checked) { border-color: transparent; }
+button:focus-visible, button.flat:focus-visible, headerbar button:focus-visible, .path-bar button:focus-visible,
+dropdown > button:focus-visible { border-color: @theme_selected_bg_color_breeze; }
+
+entry:focus-within, spinbutton:focus-within:not(.vertical) { border-color: @theme_selected_bg_color_breeze; }
+
+/* a stack switcher is a segmented control [renderMacSegment] */
+stackswitcher.linked button:checked:not(#hello) {
+  color: @theme_selected_fg_color_breeze;
+  border-color: @hello_accent_outline;
+  background-color: @hello_accent_bottom;
+  background-image: linear-gradient(to bottom, @hello_accent_top, @hello_accent_bottom);
+}
+
+stackswitcher.linked button:checked:not(#hello):backdrop {
+  color: @theme_unfocused_selected_fg_color_breeze;
+  border-color: @hello_accent_unfocused_outline;
+  background-color: @theme_unfocused_selected_bg_color_breeze;
+  background-image: none;
+}
+
+/* drop downs look like combo boxes [renderMacPopupCap] */
+dropdown > button {
+  padding: 4px 6px 4px 8px;
+}
+
+dropdown > button > box > arrow {
+  min-width: 17px;
+  margin: -5px -7px -5px 8px;
+  border: 1px solid @hello_accent_outline;
+  border-radius: 0 4px 4px 0;
+  color: @theme_selected_fg_color_breeze;
+  background-color: @hello_accent_bottom;
+  background-image: linear-gradient(to bottom, @hello_accent_top, @hello_accent_bottom);
+  -gtk-icon-source: -gtk-recolor(url("../assets/popup-symbolic.svg"));
+  -gtk-icon-size: 16px;
+}
+
+dropdown > button > box > arrow:dir(rtl) {
+  margin: -5px 8px -5px -9px;
+  border-radius: 4px 0 0 4px;
+}
+
+dropdown > button:backdrop > box > arrow {
+  color: @theme_unfocused_selected_fg_color_breeze;
+  border-color: @hello_accent_unfocused_outline;
+  background-color: @theme_unfocused_selected_bg_color_breeze;
+  background-image: none;
+}
+
+dropdown > button:disabled > box > arrow {
+  color: @theme_button_foreground_insensitive_breeze;
+  border-color: @hello_disabled_outline;
+  background-color: @theme_button_background_insensitive_breeze;
+  background-image: none;
+}
+
+/* menus: the item under the mouse is a bar in the accent color, from edge to edge */
+popover.menu > contents {
+  padding: 4px 0;
+  border-radius: 5px;
+}
+
+popover.menu modelbutton {
+  margin: 0;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 0;
+}
+
+popover.menu modelbutton:hover, popover.menu modelbutton:selected {
+  border: none;
+  border-radius: 0;
+  color: @theme_selected_fg_color_breeze;
+  background-color: @theme_selected_bg_color_breeze;
+}
+
+popover.menu modelbutton:disabled { background-color: transparent; }
+
+/* checked items: just a check mark, or a dot [renderMacMenuCheck] */
+popover.menu modelbutton check:not(#hello), popover.menu modelbutton radio:not(#hello) {
+  border: none;
+  color: inherit;
+  background-color: transparent;
+  background-image: none;
+}
+
+popover.menu modelbutton check:checked { -gtk-icon-source: -gtk-recolor(url("../assets/menu-check-symbolic.svg")); }
+
+/* group boxes [renderMacBox]; GTK 4 has the border on the frame itself, where Breeze's rules don't reach it */
+frame {
+  border: 1px solid @hello_box_outline;
+  border-radius: 5px;
+}
+
+frame > label { margin: 4px 6px; }
+frame.flat { border-style: none; }
+
+/* the column headers of lists, and the arrows of a calendar, are not push buttons */
+columnview > header > button, columnview > header > button:hover, columnview > header > button:hover:not(:checked):not(:active),
+columnview > header > button:active, columnview > header > button:backdrop {
+  color: @theme_button_foreground_normal_breeze;
+  border-style: none solid solid none;
+  border-color: @borders_breeze;
+  border-radius: 0;
+  background-color: @theme_bg_color_breeze;
+  background-image: none;
+  box-shadow: none;
+}
+
+columnview > header > button:active { background-color: @hello_tab; }
+
+calendar > header > button, calendar > header > button:hover:not(:checked):not(:active), calendar > header > button:backdrop {
+  border-color: transparent;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}

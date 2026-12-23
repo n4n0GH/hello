@@ -1,0 +1,79 @@
+/* hello. for GTK 3: what only works, or looks different, in GTK 3. See ../hello.css */
+
+/* keyboard focus: a frame in the accent color, which GTK 3 only draws after the keyboard was used */
+button, button:focus, button.flat:focus, headerbar button:focus, .path-bar button:focus {
+  outline: 1px solid @theme_selected_bg_color_breeze;
+  outline-offset: -1px;
+  -gtk-outline-radius: 4px;
+}
+
+button:focus:not(:active), .path-bar button:focus:not(:active) { border-color: @hello_outline; }
+button.flat:focus:not(:active):not(:checked), headerbar button:focus:not(:active):not(:checked) { border-color: transparent; }
+
+/* a stack switcher is a segmented control [renderMacSegment] */
+.stack-switcher > button:checked:not(#hello) {
+  color: @theme_selected_fg_color_breeze;
+  border-color: @hello_accent_outline;
+  background-color: @hello_accent_bottom;
+  background-image: linear-gradient(to bottom, @hello_accent_top, @hello_accent_bottom);
+}
+
+.stack-switcher > button:checked:not(#hello):backdrop {
+  color: @theme_unfocused_selected_fg_color_breeze;
+  border-color: @hello_accent_unfocused_outline;
+  background-color: @theme_unfocused_selected_bg_color_breeze;
+  background-image: none;
+}
+
+/* menus: the item under the mouse is a bar in the accent color, from edge to edge */
+menu, .menu, .context-menu {
+  padding: 4px 0;
+  border-radius: 5px;
+}
+
+menu menuitem, .menu menuitem, .context-menu menuitem {
+  padding: 4px 12px;
+  border: none;
+  border-radius: 0;
+}
+
+menu menuitem:hover, .menu menuitem:hover, .context-menu menuitem:hover {
+  border: none;
+  border-radius: 0;
+  color: @theme_selected_fg_color_breeze;
+  background-color: @theme_selected_bg_color_breeze;
+}
+
+menu menuitem:disabled, .menu menuitem:disabled, .context-menu menuitem:disabled,
+menu menuitem:disabled:hover, .menu menuitem:disabled:hover, .context-menu menuitem:disabled:hover {
+  color: @insensitive_fg_color_breeze;
+  background-color: transparent;
+}
+
+/* checked items: just a check mark, or a dot [renderMacMenuCheck] */
+menu menuitem check:not(#hello), menu menuitem radio:not(#hello) {
+  border: none;
+  color: inherit;
+  background-color: transparent;
+  background-image: none;
+}
+
+menu menuitem check:checked { -gtk-icon-source: -gtk-recolor(url("../assets/menu-check-symbolic.svg")); }
+
+/* the column headers of lists */
+treeview.view header button, treeview.view header button:hover, treeview.view header button:active,
+treeview.view header button:backdrop, treeview.view header button:disabled {
+  color: @theme_button_foreground_normal_breeze;
+  border-color: @borders_breeze;
+  border-radius: 0;
+  background-color: @theme_bg_color_breeze;
+  background-image: none;
+  box-shadow: none;
+}
+
+treeview.view header button:active { background-color: @hello_tab; }
+
+treeview.view:hover:not(:selected) { background-color: @hello_hover; }
+
+/* titlebar buttons: GTK 3 leaves 6 px between them, the window decoration only about 4 */
+headerbar button.titlebutton:not(#hello), .titlebar button.titlebutton:not(#hello) { margin: 0 -1px; }

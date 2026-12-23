@@ -12,12 +12,13 @@ set -euo pipefail
 
 REPO="n4n0GH/hello"
 SPLASH_ID="hello.splash"
+GTK_ID="Hello"
 CORNERS_REPO="https://github.com/matinlotfali/KDE-Rounded-Corners"
 
 : "${PREFIX:=/usr}"
 : "${CORNERS_DIR:=$HOME/Development/KDE-Rounded-Corners}"
 
-PARTS=(decoration colors plasma splash icons style corners)
+PARTS=(decoration colors plasma splash icons style gtk corners)
 declare -A LABEL=(
     [decoration]="Window decoration, with its titlebar color effect and window menu entry"
     [colors]="Color schemes"
@@ -25,6 +26,7 @@ declare -A LABEL=(
     [splash]="Splash screen"
     [icons]="Icons"
     [style]="Application style"
+    [gtk]="GTK theme, for GTK apps"
     [corners]="Rounded corners effect (KDE-Rounded-Corners)"
 )
 declare -A NAME=(
@@ -34,6 +36,7 @@ declare -A NAME=(
     [splash]="splash screen"
     [icons]="icons"
     [style]="application style"
+    [gtk]="GTK theme"
 )
 declare -A WANT=()
 
@@ -156,11 +159,13 @@ Only some parts (they combine, e.g. --decoration --icons):
   --splash                         the splash screen
   --icons                          the icons
   --style                          the application style
+  --gtk                            the GTK theme
   --corners                        the rounded corners effect (KDE-Rounded-Corners)
   --no-corners                     everything but the rounded corners effect
 
 More:
-  --apply dark|light               afterwards switch decoration, colors, Plasma style and splash screen to hello
+  --apply dark|light               afterwards switch decoration, colors, Plasma style, splash screen and
+                                   GTK theme to hello
   --corners-dir DIR                KDE-Rounded-Corners checkout (default: ~/Development/KDE-Rounded-Corners)
   --uninstall                      remove what this script installed of hello (not the corners effect)
   -y, --yes                        ask nothing, go with the defaults
@@ -186,6 +191,8 @@ while [ $# -gt 0 ]; do
                           ACTION=install; WANT[splash]=1; shift ;;
         --icons)          ACTION=install; WANT[icons]=1; shift ;;
         --style)          ACTION=install; WANT[style]=1; shift ;;
+        --gtk|--gtk-theme)
+                          ACTION=install; WANT[gtk]=1; shift ;;
         --corners)        ACTION=install; WANT[corners]=1; shift ;;
         --no-corners)     NO_CORNERS=1; shift ;;
         --apply)          [ $# -ge 2 ] || { _err "--apply takes 'dark' or 'light'"; exit 2; }
@@ -220,7 +227,7 @@ if [ "$NO_CORNERS" = 1 ]; then unset 'WANT[corners]'; fi
 _wants() { [ -n "${WANT[$1]:-}" ]; }
 
 # whether any part of this repository (rather than the corners effect) is picked
-_wants_hello() { _wants decoration || _wants colors || _wants plasma || _wants splash || _wants icons || _wants style; }
+_wants_hello() { _wants decoration || _wants colors || _wants plasma || _wants splash || _wants icons || _wants style || _wants gtk; }
 
 # ------------------------------------------------------------------ running things
 
@@ -302,6 +309,8 @@ _get_root() {
 
 qdbus_bin="$(command -v qdbus6 || command -v qdbus-qt6 || command -v qdbus || true)"
 _kwin_call() { if [ -n "$qdbus_bin" ]; then "$qdbus_bin" org.kde.KWin "$@" >/dev/null 2>&1 || true; fi; }
+# the GTK theme, through the part of Plasma that keeps GTK's settings in line with Plasma's
+_gtk_call() { if [ -n "$qdbus_bin" ]; then "$qdbus_bin" org.kde.GtkConfig /GtkConfig "org.kde.GtkConfig.$1" "${@:2}" 2>/dev/null || true; fi; }
 
 _update_icon_cache() {
     if command -v gtk-update-icon-cache >/dev/null; then
@@ -351,6 +360,7 @@ SUSE_OPTIONAL=(kwin6-devel)
 SUSE_STYLE=(qt6-base-devel kf6-kcolorscheme-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcoreaddons-devel
     kf6-kguiaddons-devel kf6-ki18n-devel kf6-kiconthemes-devel kf6-kwindowsystem-devel kf6-kcmutils-devel
     kf6-frameworkintegration-devel)
+SUSE_GTK=(gtk3-metatheme-breeze6 gtk4-metatheme-breeze6)
 
 _is_suse() { grep -qiE '^ID(_LIKE)?=.*suse' /etc/os-release 2>/dev/null && command -v rpm >/dev/null && command -v zypper >/dev/null; }
 
@@ -451,6 +461,7 @@ _check_dependencies() {
         local wanted=("${SUSE_ANY[@]}") packages=() optional=() p
         if _wants decoration; then wanted+=("${SUSE_DECORATION[@]}"); fi
         if _wants style; then wanted+=("${SUSE_STYLE[@]}"); fi
+        if _wants gtk; then wanted+=("${SUSE_GTK[@]}"); fi
         local seen=" "
         for p in "${wanted[@]}"; do
             [[ "$seen" == *" $p "* ]] && continue
@@ -476,6 +487,26 @@ _check_dependencies() {
     for tool in cmake make; do command -v "$tool" >/dev/null || { _err "$tool is needed to build hello."; exit 1; }; done
     command -v c++ >/dev/null || command -v g++ >/dev/null || command -v clang++ >/dev/null \
         || { _err "A C++ compiler is needed to build hello."; exit 1; }
+
+    # hello's GTK theme is built on Breeze's
+    if _wants gtk && ! _has_breeze_gtk; then
+        unset 'WANT[gtk]'
+        if [ ${#WANT[@]} -eq 0 ]; then
+            _err "The GTK theme needs Breeze's GTK theme. Install it first, most distributions call it breeze-gtk."
+            exit 1
+        fi
+        _do "Skipping the GTK theme: it needs Breeze's GTK theme, which most distributions call breeze-gtk."
+    fi
+}
+
+# whether Breeze's GTK theme is where gtk-theme/CMakeLists.txt looks for it
+_has_breeze_gtk() {
+    local dir dirs
+    IFS=: read -r -a dirs <<<"$PREFIX/share:${XDG_DATA_DIRS:-}:/usr/local/share:/usr/share"
+    for dir in "${dirs[@]}"; do
+        if [ -n "$dir" ] && [ -f "$dir/themes/Breeze/gtk-3.0/gtk.css" ]; then return 0; fi
+    done
+    return 1
 }
 
 # what the last CMake run could not find, as zypper capabilities: cmake(KF6ColorScheme), cmake(KDecoration3), ...
@@ -527,7 +558,7 @@ _onoff() { if _wants "$1"; then echo ON; else echo OFF; fi; }
 
 _install_hello() {
     local build="$SRC/build" names=() p
-    for p in decoration colors plasma splash icons style; do if _wants "$p"; then names+=("${NAME[$p]}"); fi; done
+    for p in decoration colors plasma splash icons style gtk; do if _wants "$p"; then names+=("${NAME[$p]}"); fi; done
 
     _configure "$build" -S "$SRC" -B "$build" \
         -DCMAKE_BUILD_TYPE=Release \
@@ -538,7 +569,8 @@ _install_hello() {
         -DWITH_PLASMA_THEME="$(_onoff plasma)" \
         -DWITH_SPLASH_SCREEN="$(_onoff splash)" \
         -DWITH_ICONS="$(_onoff icons)" \
-        -DWITH_APPLICATION_STYLE="$(_onoff style)"
+        -DWITH_APPLICATION_STYLE="$(_onoff style)" \
+        -DWITH_GTK_THEME="$(_onoff gtk)"
     _run "Building hello" cmake --build "$build" -j"$(nproc)"
     _get_root
     local list; list="$(printf '%s, ' "${names[@]}")"
@@ -596,8 +628,8 @@ _install_corners() {
 # the menu asks which look to switch to, when a part of it was installed
 _ask_apply() {
     if [ "$INTERACTIVE" = 0 ] || [ -n "$APPLY" ] || [ -n "${DESTDIR:-}" ]; then return 0; fi
-    _wants decoration || _wants colors || _wants plasma || _wants splash || return 0
-    local question="Switch decoration, colors, Plasma style and splash screen to hello now?"
+    _wants decoration || _wants colors || _wants plasma || _wants splash || _wants gtk || return 0
+    local question="Switch decoration, colors, Plasma style, splash screen and GTK theme to hello now?"
     _out "$question"
     while true; do
         _inp "$(_key Dark)"
@@ -637,6 +669,8 @@ _activate() {
             kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML
             kwriteconfig6 --file ksplashrc --group KSplash --key Theme "$SPLASH_ID"
         fi
+        # so is the GTK theme, it follows the color scheme
+        if [ -f "$PREFIX/share/themes/$GTK_ID/index.theme" ]; then _gtk_call setGtkTheme "$GTK_ID" >/dev/null; fi
     fi
 
     if _wants decoration || [ -n "$APPLY" ]; then
@@ -674,7 +708,7 @@ _install() {
     if [ "$UPDATED_SYSTEM" = 1 ]; then
         _do "The system was updated on the way: log out and back in, or restart, so everything runs the new versions."
     fi
-    if [ -z "$APPLY" ] && { _wants decoration || _wants colors || _wants plasma || _wants splash; }; then
+    if [ -z "$APPLY" ] && { _wants decoration || _wants colors || _wants plasma || _wants splash || _wants gtk; }; then
         cat >&2 <<'EOF'
 
     Nothing was switched over. Pick the pieces in System Settings:
@@ -682,6 +716,7 @@ _install() {
       Colors & Themes > Colors                > HelloDark / HelloLight
       Colors & Themes > Plasma Style          > hello dark / hello light
       Colors & Themes > Splash Screen         > hello
+      Colors & Themes > Application Style     > Configure GNOME/GTK Application Style… > Hello
     or run this script again with --apply dark|light.
 EOF
     fi
@@ -699,7 +734,7 @@ _remove_files() {
         [ -n "$file" ] || continue
         if [ -e "$file" ] || [ -L "$file" ]; then rm -f "$file"; fi
         dir="$(dirname "$file")"
-        while [[ "$dir" == *hello* ]] && rmdir "$dir" 2>/dev/null; do dir="$(dirname "$dir")"; done
+        while [[ "$dir" == *[Hh]ello* ]] && rmdir "$dir" 2>/dev/null; do dir="$(dirname "$dir")"; done
     done <"$1"
 }
 
@@ -716,7 +751,7 @@ _uninstall() {
     fi
 
     _do "This removes the $(wc -l <"$MANIFEST") files hello installed (the rounded corners effect stays)."
-    _do "Switch away from hello's decoration, colors, Plasma style and splash screen first, or Plasma falls back to its defaults."
+    _do "Switch away from hello's decoration, colors, Plasma style, splash screen and GTK theme first, or Plasma falls back to its defaults."
     if ! _ask "Remove hello?"; then _do "Exiting ..."; exit 0; fi
     _get_root
 
@@ -733,6 +768,10 @@ _uninstall() {
         if [ "$(kreadconfig6 --file ksplashrc --group KSplash --key Theme 2>/dev/null)" = "$SPLASH_ID" ] \
             && [ ! -e "$PREFIX/share/plasma/look-and-feel/$SPLASH_ID/metadata.json" ]; then
             kwriteconfig6 --file ksplashrc --group KSplash --key Theme --delete
+        fi
+        # and to Breeze's GTK theme, GTK would go for its own
+        if [ ! -e "$PREFIX/share/themes/$GTK_ID/index.theme" ] && [ "$(_gtk_call gtkTheme)" = "$GTK_ID" ]; then
+            _gtk_call setGtkTheme Breeze >/dev/null
         fi
     fi
     _ok "hello is gone. Thanks for trying it."

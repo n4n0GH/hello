@@ -18,6 +18,7 @@ The `plasma6` branch brings hello. back to life on current systems (developed ag
 | **Effects** | The `helloshaders` effect is gone. KWin can round the corners of the window contents itself these days and the decoration simply asks it to, so bottom corners are round out of the box. For outlines and everything else there is [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners), see below. |
 | [**Splash Screen**](splashscreen)<br/>Writing "hello." by hand while Plasma starts. | New for Plasma 6. A slow login keeps the written word on screen until the desktop is ready. |
 | [**Application Style**](kstyle)<br/>Bringing the look of El Capitan to Qt and KDE apps, from buttons and tabs to sidebars. | New for Plasma 6, based on Breeze 6.8.4. See below. |
+| [**GTK Theme**](gtk-theme)<br/>The application style's look for GTK 3 and GTK 4 apps. | New for Plasma 6, on top of Breeze's GTK theme. See below. |
 
 ### Rounded corners
 
@@ -39,6 +40,10 @@ The window menu (right-click the titlebar, or Alt+F3) has an entry "hello. Windo
 
 The application style (*Colors & Themes > Application Style > hello.*) dresses Qt and KDE apps like El Capitan: tab widgets get a segmented control, document tabs (Dolphin, Kate) are square, with muted inactive tabs and an active tab that joins the toolbar, and selections in sidebars reach from border to border. Its settings page (the *Configure…* button next to it) can draw the active tab with the highlight color, and make buttons and fields thinner, like on macOS ("Padding in buttons and fields", 6 px is the size of Breeze). With fractional scaling the lines around the tab bar and the toolbar stay one screen pixel thick and leave no gaps. Toolbar buttons stay flat like in Breeze, since apps build their toolbars too differently for El Capitan's bordered buttons to look the same everywhere.
 
+### GTK theme
+
+The GTK theme (*Colors & Themes > Application Style > Configure GNOME/GTK Application Style… > Hello*) gives GTK 3 and GTK 4 apps the look of the application style, and the titlebar buttons of the window decoration in its default setting. There is one theme for light and dark: it takes the colors of your color scheme, whichever that is. It holds hello.'s changes only and loads the rest from Breeze's GTK theme, which has to be installed. Apps made with libadwaita (most GNOME apps) don't use GTK themes and keep their own look, and so do Flatpak apps, which can't see the themes of the system.
+
 ## Installation
 
 ### Build Dependencies
@@ -50,10 +55,12 @@ sudo zypper install cmake gcc-c++ kf6-extra-cmake-modules qt6-base-devel kdecora
 sudo zypper install kwin6-devel
 # for the application style
 sudo zypper install kf6-kconfigwidgets-devel kf6-kiconthemes-devel kf6-kwindowsystem-devel kf6-frameworkintegration-devel
+# for the GTK theme
+sudo zypper install gtk3-metatheme-breeze6 gtk4-metatheme-breeze6
 ```
 
 #### Everything else
-You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks ColorScheme, Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional, they are needed for matching the titlebar color to the window contents. The application style also needs the KF6 frameworks ConfigWidgets, IconThemes and WindowSystem; FrameworkIntegration is optional, for its KDE specific features. If you figure out the package names for your distribution, please open a pull request.
+You need a C++20 compiler, CMake, extra-cmake-modules, the Qt 6 base development files (Core, Gui, Widgets, DBus), KDecoration3 and the KF6 frameworks ColorScheme, Config, CoreAddons, GuiAddons, I18n, KCMUtils and WidgetsAddons. The KWin development files are optional, they are needed for matching the titlebar color to the window contents. The application style also needs the KF6 frameworks ConfigWidgets, IconThemes and WindowSystem; FrameworkIntegration is optional, for its KDE specific features. The GTK theme needs Breeze's GTK theme, which most distributions call breeze-gtk. If you figure out the package names for your distribution, please open a pull request.
 
 ### Install script
 
@@ -81,9 +88,10 @@ Options skip the menu:
 ./install.sh --splash             # only the splash screen
 ./install.sh --icons              # only the icons
 ./install.sh --style              # only the application style
+./install.sh --gtk                # only the GTK theme
 ./install.sh --corners            # only the rounded corners effect
 ./install.sh --no-corners         # everything but the rounded corners effect
-./install.sh --apply dark         # also switch decoration, colors, Plasma style and splash screen to hello dark
+./install.sh --apply dark         # also switch decoration, colors, Plasma style, splash screen and GTK theme to hello dark
 ./install.sh --apply light        # same, light
 ./install.sh --corners-dir DIR    # KDE-Rounded-Corners lives somewhere else
 ./install.sh --uninstall          # remove hello again
@@ -101,9 +109,9 @@ cmake --build build -j
 sudo cmake --install build
 ```
 
-Then pick the pieces in System Settings under *Colors & Themes*: *Window Decorations*, *Colors*, *Plasma Style*, *Splash Screen* and *Application Style*. No need to restart KWin.
+Then pick the pieces in System Settings under *Colors & Themes*: *Window Decorations*, *Colors*, *Plasma Style*, *Splash Screen* and *Application Style*, which has the GTK theme too. No need to restart KWin.
 
-Single parts can be left out with `-DWITH_COLOR_SCHEME=OFF`, `-DWITH_PLASMA_THEME=OFF`, `-DWITH_SPLASH_SCREEN=OFF`, `-DWITH_WINDOW_DECORATION=OFF`, `-DWITH_ICONS=OFF` and `-DWITH_APPLICATION_STYLE=OFF`.
+Single parts can be left out with `-DWITH_COLOR_SCHEME=OFF`, `-DWITH_PLASMA_THEME=OFF`, `-DWITH_SPLASH_SCREEN=OFF`, `-DWITH_WINDOW_DECORATION=OFF`, `-DWITH_ICONS=OFF`, `-DWITH_APPLICATION_STYLE=OFF` and `-DWITH_GTK_THEME=OFF`.
 
 ### Uninstall
 
